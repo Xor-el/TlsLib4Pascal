@@ -86,6 +86,8 @@ type
     procedure TestMlKemValidationRejectsOutOfRangeCoefficient;
     procedure TestNistDecapsulateRejectsOffCurvePoint;
     procedure TestHybridDecapsulateRejectsShortCiphertext;
+    procedure TestHybridDecapsulateRejectsForeignKey;
+    procedure TestHybridKeyIsNotExportable;
     procedure TestMlKemDecapsulateRejectsWrongLengthCiphertext;
     procedure TestMlKemBackendDecapsulationFaultIsInternalError;
     procedure TestRegistry;
@@ -548,6 +550,47 @@ begin
   // far shorter than the 1088 + 32 hybrid ciphertext; slicing must not reach the backend
   CheckDecapIllegalParameter(LGroup, LPriv, Zeros(100),
     'a short hybrid ciphertext is rejected as illegal_parameter');
+end;
+
+procedure TTestNamedGroups.TestHybridDecapsulateRejectsForeignKey;
+var
+  LHybrid, LClassical: INamedGroup;
+  LPriv: IKeyExchangePrivateKey;
+  LPub: TBytes;
+  LSecret: ISecretBuffer;
+  LRaised: Boolean;
+begin
+  LHybrid := TNamedGroups.CreateX25519MlKem768(Crypto);
+  LClassical := TNamedGroups.CreateX25519(Crypto);
+  LClassical.GenerateKeyPair(LPriv, LPub);
+  // the full 1088 + 32 hybrid length, so only the key itself can be refused
+  LRaised := False;
+  try
+    LHybrid.Decapsulate(LPriv, Zeros(32 + 1088), LSecret);
+  except
+    on E: EArgumentTlsLibException do
+      LRaised := True;
+  end;
+  CheckTrue(LRaised, 'a key the hybrid did not produce must be rejected');
+end;
+
+procedure TTestNamedGroups.TestHybridKeyIsNotExportable;
+var
+  LGroup: INamedGroup;
+  LPriv: IKeyExchangePrivateKey;
+  LPub: TBytes;
+  LRaised: Boolean;
+begin
+  LGroup := TNamedGroups.CreateX25519MlKem768(Crypto);
+  LGroup.GenerateKeyPair(LPriv, LPub);
+  LRaised := False;
+  try
+    LPriv.ExportRaw;
+  except
+    on E: ENotSupportedTlsLibException do
+      LRaised := True;
+  end;
+  CheckTrue(LRaised, 'a hybrid key has no raw scalar to export');
 end;
 
 procedure TTestNamedGroups.TestMlKemDecapsulateRejectsWrongLengthCiphertext;
