@@ -1,0 +1,55 @@
+TlsLib.Tests/src/CredentialImportTests.pas
+  s_671f8b9dad349d::t_8d7da95f236b67 1125-1152
+  s_671f8b9dad349d::t_5636cc5386cd30 151
+TlsLib/src/Crypto/Providers/TlpDefaultCryptoProvider.pas
+  s_671f8b9dad349d::t_d091cfc031fb39 1147
+  s_671f8b9dad349d::t_b668eeb6b53ae8 1314,1319
+  s_671f8b9dad349d::t_d690a04e6b1c67 1317
+  s_671f8b9dad349d::t_c4aa30f91d8ef9 1439
+  s_671f8b9dad349d::t_6287f3e9219e29 2281,2288
+  s_671f8b9dad349d::t_5fd280eeef363d 506
+  s_671f8b9dad349d::t_474492962d5690 2355
+  s_671f8b9dad349d::t_0fe4af37fe8c2b 2286
+  s_671f8b9dad349d::t_beee452656a101 1141,1149
+  s_671f8b9dad349d::t_7f7be3635c1192 365-367
+  s_671f8b9dad349d::t_f5e9b2c90a04dc 380
+  s_671f8b9dad349d::t_78d88b54c2a35d 482-484
+  s_671f8b9dad349d::t_30abd9c3d503d3 1434,1441
+TlsLib.Tests/src/ProviderTests.pas
+  s_671f8b9dad349d::t_8eea24b0680c19 112
+  s_671f8b9dad349d::t_77b6cd81151741 1058-1111
+  s_671f8b9dad349d::t_b2caf38eba53b1 39
+TlsLib.Crypto.System/src/TlpWindowsSystemCrypto.pas
+  s_671f8b9dad349d::t_5015d1a1799ccf 549-550
+  s_671f8b9dad349d::t_729f1d208fc8a9 4716
+  s_671f8b9dad349d::t_4c57a2aeb7ae72 1288
+  s_671f8b9dad349d::t_9d849de4c65e6d 1032
+  s_671f8b9dad349d::t_96cffb1a5be18b 4683,4689
+  s_671f8b9dad349d::t_c8e030c9ed0755 4687
+  s_671f8b9dad349d::t_a8866baecd09fd 1017-1020
+  s_671f8b9dad349d::t_e71ce48a04cbdd 1160
+  s_671f8b9dad349d::t_64e7b122b25f42 1285,1289-1290
+  s_671f8b9dad349d::t_aeeb2888df4f41 562-563
+  s_671f8b9dad349d::t_dbb1e4e747c8fe 3427
+  s_671f8b9dad349d::t_e13f88de8a0608 1287
+TlsLib.Tests/src/NativeCryptoProviderTests.pas
+  s_671f8b9dad349d::t_231d6a2a56d9ea 76-78
+  s_671f8b9dad349d::t_7ff48f342e46e9 334-338
+  s_671f8b9dad349d::t_77eaeceb26aa16 1349-1452
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6c1caf9844f7ce5f68e9fa8c3e711be960e66cb5",
+  "prompts": {},
+  "sessions": {
+    "s_671f8b9dad349d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fcc04a41-f7ad-455d-b9fc-e10bfbd28142",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Ugochukwu Mmaduekwe <ugo4brain@gmail.com>"
+    }
+  }
+}
