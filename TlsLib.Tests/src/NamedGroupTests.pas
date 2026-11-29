@@ -569,7 +569,7 @@ begin
     LHybrid.Decapsulate(LPriv, Zeros(32 + 1088), LSecret);
   except
     on E: EArgumentTlsLibException do
-      LRaised := True;
+      LRaised := E.ClassType = EArgumentTlsLibException;
   end;
   CheckTrue(LRaised, 'a key the hybrid did not produce must be rejected');
 end;
