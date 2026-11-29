@@ -1,0 +1,25 @@
+TlsLib/src/Crypto/TlpNamedGroups.pas
+  s_671f8b9dad349d::t_d06916c62a6214 499
+  s_671f8b9dad349d::t_f593e5ad2746c9 492
+  s_671f8b9dad349d::t_e04bcdcafcac9c 146,155-156
+  s_671f8b9dad349d::t_0ee2347dc8c15f 501
+TlsLib.Tests/src/NamedGroupTests.pas
+  s_671f8b9dad349d::t_edd2652c179f82 89-90
+  s_671f8b9dad349d::t_db306e9de8f789 555-595
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "efc6cfbf104d0d1744e974901d2bc574aa6adcec",
+  "prompts": {},
+  "sessions": {
+    "s_671f8b9dad349d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fcc04a41-f7ad-455d-b9fc-e10bfbd28142",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Ugochukwu Mmaduekwe <ugo4brain@gmail.com>"
+    }
+  }
+}
