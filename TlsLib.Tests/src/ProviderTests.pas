@@ -36,6 +36,7 @@ uses
   TlpAeadUtilities,
   TlpDer,
   TlpCryptoDomainTypes,
+  MockNamedGroups,
   TlsLibTestBase;
 
 type
@@ -108,6 +109,7 @@ type
     procedure TestRandomDistinctNonZero;
     procedure TestHasHardwareAesIsStable;
     procedure TestAgreeRejectsForeignKeyHandle;
+    procedure TestAgreeRejectsKeyFromAnotherClass;
     procedure TestX25519AgreeRejectsWrongLengthPeerKeyAsPeerInput;
     procedure TestAgreeRejectsCompressedPeerPoint;
     procedure TestDerEncodeLengthRoundTripsAcrossForms;
@@ -1051,6 +1053,60 @@ end;
 procedure TTestCryptoProvider.TestAgreeRejectsForeignKeyHandle;
 begin
   DoAgreeRejectsForeignKeyHandle(Crypto);
+end;
+
+procedure TTestCryptoProvider.TestAgreeRejectsKeyFromAnotherClass;
+var
+  LX, LP: IKeyAgreement;
+  LKem: IKem;
+  LForeign, LPriv: IKeyExchangePrivateKey;
+  LXPub, LPPub, LKemPub, LCiphertext: TBytes;
+  LShared: ISecretBuffer;
+
+  procedure CheckAgreeRefused(const AAgreement: IKeyAgreement; const APeer: TBytes;
+    const AKey: IKeyExchangePrivateKey; const AName: string);
+  var
+    LRaised: Boolean;
+  begin
+    LRaised := False;
+    try
+      AAgreement.Agree(AKey, APeer);
+    except
+      on E: EArgumentTlsLibException do
+        LRaised := E.ClassType = EArgumentTlsLibException;
+    end;
+    CheckTrue(LRaised, AName);
+  end;
+
+  procedure CheckDecapsulateRefused(const AKey: IKeyExchangePrivateKey; const AName: string);
+  var
+    LRaised: Boolean;
+  begin
+    LRaised := False;
+    try
+      LKem.Decapsulate(AKey, LCiphertext, LShared);
+    except
+      on E: EArgumentTlsLibException do
+        LRaised := E.ClassType = EArgumentTlsLibException;
+    end;
+    CheckTrue(LRaised, AName);
+  end;
+
+begin
+  LForeign := TFixedSecretKey.Create;
+  LX := Crypto.Primitives.CreateKeyAgreement(TKeyAgreementAlgorithm.X25519);
+  LX.GenerateKeyPair(LPriv, LXPub);
+  LP := Crypto.Primitives.CreateKeyAgreement(TKeyAgreementAlgorithm.SECP256R1);
+  LP.GenerateKeyPair(LPriv, LPPub);
+  LKem := Crypto.Primitives.CreateKem(TKemAlgorithm.ML_KEM_768);
+  LKem.GenerateKeyPair(LPriv, LKemPub);
+  LKem.Encapsulate(LKemPub, LCiphertext, LShared);
+  CheckAgreeRefused(LX, LXPub, LForeign, 'X25519 refuses a key of another class');
+  CheckAgreeRefused(LX, LXPub, nil, 'X25519 refuses nil');
+  CheckAgreeRefused(LP, LPPub, LForeign, 'P-256 refuses a key of another class');
+  CheckAgreeRefused(LP, LPPub, nil, 'P-256 refuses nil');
+  CheckDecapsulateRefused(LForeign, 'ML-KEM-768 refuses a key of another class');
+  CheckDecapsulateRefused(nil, 'ML-KEM-768 refuses nil');
 end;
 
 procedure TTestCryptoProvider.DoAgreeRejectsCompressedPeerPoint(
