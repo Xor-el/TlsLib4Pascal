@@ -1,0 +1,26 @@
+TlsLib/src/Common/TlpPosixSystemTime.pas
+  s_671f8b9dad349d::t_83cb4b765ad60c 64,67,69-73,76
+TlsLib/src/Common/TlpWindowsSystemTime.pas
+  s_671f8b9dad349d::t_5b450a6e7de377 82-83
+TlsLib/src/Common/TlpSystemTimeUtilities.pas
+  s_671f8b9dad349d::t_a1c7fda46ad4ed 66
+  s_671f8b9dad349d::t_0cb7cc58f4b3f7 53
+  s_671f8b9dad349d::t_22048b76f23dc2 29-30
+  s_671f8b9dad349d::t_f38a18b5d6b7b3 60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ea8ec90b9d242fabd3d0e14deab83fc8263b3efe",
+  "prompts": {},
+  "sessions": {
+    "s_671f8b9dad349d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fcc04a41-f7ad-455d-b9fc-e10bfbd28142",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Ugochukwu Mmaduekwe <ugo4brain@gmail.com>"
+    }
+  }
+}
