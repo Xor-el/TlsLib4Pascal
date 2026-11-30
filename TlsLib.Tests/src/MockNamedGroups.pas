@@ -20,6 +20,7 @@ interface
 uses
   SysUtils,
   Classes,
+  TlpTlsLibExceptions,
   TlpISecretBuffer,
   TlpSecretBuffer,
   TlpCryptoDomainTypes,
@@ -44,7 +45,8 @@ type
   end;
 
   /// <summary>A group that yields a fixed share and shared secret: X25519-coded, or of a given
-  /// code and kind with keys that report their release to a ledger.</summary>
+  /// code and kind with keys that report their release to a ledger. An empty share makes key
+  /// generation fail, and an empty secret makes decapsulation fail.</summary>
   TFixedSecretGroup = class sealed(TInterfacedObject, INamedGroup)
   strict private
     FShare: TBytes;
@@ -173,6 +175,8 @@ end;
 procedure TFixedSecretGroup.GenerateKeyPair(out APriv: IKeyExchangePrivateKey;
   out APubShare: TBytes);
 begin
+  if System.Length(FShare) = 0 then
+    raise EInvalidOperationTlsLibException.Create('the group double makes no key');
   APriv := TFixedSecretKey.Create(FCode, FReleased);
   APubShare := System.Copy(FShare);
 end;
@@ -187,6 +191,8 @@ end;
 procedure TFixedSecretGroup.Decapsulate(const APriv: IKeyExchangePrivateKey;
   const ACiphertext: TBytes; out ASharedSecret: ISecretBuffer);
 begin
+  if System.Length(FShared) = 0 then
+    raise EPeerInputTlsLibException.Create('the group double refuses the ciphertext');
   ASharedSecret := TSecretBuffer.From(FShared);
 end;
 

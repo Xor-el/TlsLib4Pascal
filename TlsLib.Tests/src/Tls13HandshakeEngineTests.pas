@@ -41,7 +41,6 @@ uses
   TlpExtensionContext,
   TlpCoreExtensions,
   TlpITlsExtension,
-  TlpExtensionBlockCodec,
   TlpNegotiationPolicy,
   MockSessionStores,
   TlpHandshakeMessage,
@@ -1386,6 +1385,9 @@ begin
   LClient := NewClient(ClientResuming(LCache, True));
   LServer := NewServer(LServerConfig);
   Run(LClient, LServer);
+  // the cached hint names X25519, which the hello already carries beside the hybrid
+  CheckEquals('G,4588,29', TSupportHandshakeDecoder.KeyShareGroups(
+    FirstData(FClientLog, TTlsEpoch.Plaintext)), 'the resuming hello carries both shares');
   CheckFalse(LClient.IsTerminal, 'the client completed');
   CheckFalse(LServer.IsTerminal, 'the server completed');
   CheckFalse(LClient.ConnectionInfo.HelloRetryRequest, 'no retry');
@@ -1448,8 +1450,6 @@ var
   LClient: ITls13HandshakeEngine;
   LList: TBytes;
   LSk: ISecretBuffer;
-  LCodec: IExtensionBlockCodec;
-  LContext: TExtensionContext;
 begin
   LList := EchConfigList($D7, 'cover.example', LSk);
   LCache := TMockSessionCache.Create;
@@ -1458,20 +1458,8 @@ begin
     .WithResumptionScope(FScope).Tls13.WithEch(TEchClientModes.Enable(LList)).Build);
   LClient.StartHandshake;
   Deliver(LClient, NewServer(ServerConfig), FClientLog);
-  LCodec := TExtensionBlockCodec.Create(TCoreExtensions.CreateDefaultRegistry);
-  LContext := TExtensionContext.Create;
-  try
-    LCodec.ConsumeBlock(LContext, TTlsExtensionContextKind.ClientHello,
-      THandshakeMessages.DecodeClientHello(TSupportHandshakeDecoder.HandshakeMessage(
-      FirstData(FClientLog, TTlsEpoch.Plaintext)).Body).Extensions);
-    // GREASE, then the configured lead and its classical share
-    CheckEquals(3, System.Length(LContext.ClientKeyShares), 'three entries');
-    CheckEquals(TNamedGroupCatalog.X25519MlKem768, LContext.ClientKeyShares[1].Group,
-      'the configured lead');
-    CheckEquals(TNamedGroupCatalog.X25519, LContext.ClientKeyShares[2].Group, 'X25519');
-  finally
-    LContext.Free;
-  end;
+  CheckEquals('G,4588,29', TSupportHandshakeDecoder.KeyShareGroups(
+    FirstData(FClientLog, TTlsEpoch.Plaintext)), 'the configured lead and its classical share');
 end;
 
 procedure TTestTls13HandshakeEngine.TestEchRejectedClientStillAnswersACertificateRequest;

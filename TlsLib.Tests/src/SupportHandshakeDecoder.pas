@@ -21,6 +21,11 @@ uses
   SysUtils,
   TlpWireReader,
   TlpExtensionVector,
+  TlpExtensionContext,
+  TlpITlsExtension,
+  TlpCoreExtensions,
+  TlpExtensionBlockCodec,
+  TlpGrease,
   TlpHandshakeMessage,
   TlpHandshakeMessages;
 
@@ -45,6 +50,10 @@ type
     class function ServerHello(const AFlight: TBytes): TTlsServerHello; static;
     /// <summary>The ClientHello of a flight that is a single record carrying only it.</summary>
     class function ClientHello(const AFlight: TBytes): TTlsClientHello; static;
+    /// <summary>The key_share entries of a framed ClientHello, in wire order.</summary>
+    class function KeyShares(const AFramedHello: TBytes): TArray<TTlsKeyShareEntry>; static;
+    /// <summary>The KeyShares groups as a comma-separated list, GREASE as 'G'.</summary>
+    class function KeyShareGroups(const AFramedHello: TBytes): string; static;
   end;
 
 implementation
@@ -163,6 +172,41 @@ begin
   // record header 5, handshake header 4
   Result := THandshakeMessages.DecodeClientHello(
     System.Copy(AFlight, 9, System.Length(AFlight) - 9));
+end;
+
+class function TSupportHandshakeDecoder.KeyShares(
+  const AFramedHello: TBytes): TArray<TTlsKeyShareEntry>;
+var
+  LCodec: IExtensionBlockCodec;
+  LContext: TExtensionContext;
+begin
+  LCodec := TExtensionBlockCodec.Create(TCoreExtensions.CreateDefaultRegistry);
+  LContext := TExtensionContext.Create;
+  try
+    LCodec.ConsumeBlock(LContext, TTlsExtensionContextKind.ClientHello,
+      THandshakeMessages.DecodeClientHello(HandshakeMessage(AFramedHello).Body).Extensions);
+    Result := LContext.ClientKeyShares;
+  finally
+    LContext.Free;
+  end;
+end;
+
+class function TSupportHandshakeDecoder.KeyShareGroups(const AFramedHello: TBytes): string;
+var
+  LShare: TTlsKeyShareEntry;
+  LGroup: string;
+begin
+  Result := '';
+  for LShare in KeyShares(AFramedHello) do
+  begin
+    if TGrease.IsGrease(LShare.Group) then
+      LGroup := 'G'
+    else
+      LGroup := IntToStr(LShare.Group);
+    if Result <> '' then
+      Result := Result + ',';
+    Result := Result + LGroup;
+  end;
 end;
 
 end.

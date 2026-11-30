@@ -475,6 +475,9 @@ type
     property EarlyDataOffered: Boolean read FEarlyDataOffered;
   end;
 
+resourcestring
+  SUnofferedGroup = 'the server selected a key share group that was not offered';
+
 implementation
 
 resourcestring
@@ -487,7 +490,6 @@ resourcestring
   SUnsupportedSelectedVersion = 'the server did not select TLS 1.3';
   SSupportedVersionsBelowTls13 =
     'the ServerHello carries supported_versions selecting a version below TLS 1.3';
-  SUnofferedGroup = 'the server selected a key share group that was not offered';
   SMissingServerKeyShare = 'the ServerHello carries no key_share for the asymmetric key exchange';
   SEarlyDataWithoutPsk =
     'EncryptedExtensions carries early_data but no offered PSK was accepted';
@@ -960,6 +962,7 @@ var
   LPskSuite: TTlsCipherSuite;
   LHint, LCode, LClassicalCode: UInt16;
   LHintGroup, LGroup, LClassicalGroup: INamedGroup;
+  LOffers: TArray<TKeyShareOffer>;
   LI: Int32;
   LSessionTaken: Boolean;
 begin
@@ -989,14 +992,14 @@ begin
       FCurrentGroupCode := LHint;
     end;
   end;
-  SetLength(FKeyShareOffers, 1);
-  FKeyShareOffers[0].Group := FCurrentGroup;
-  FKeyShareOffers[0].GroupCode := FCurrentGroupCode;
+  SetLength(LOffers, 1);
+  LOffers[0].Group := FCurrentGroup;
+  LOffers[0].GroupCode := FCurrentGroupCode;
   // a non-classical lead adds the classical share, the two in supported_groups order
   if (LClassicalCode <> 0) and (LClassicalCode <> FCurrentGroupCode) and
     (FCurrentGroup.Kind <> TNamedGroupKind.Ecdhe) then
   begin
-    SetLength(FKeyShareOffers, 2);
+    SetLength(LOffers, 2);
     LI := 1;
     for LCode in FParams.OfferedGroups do
     begin
@@ -1004,18 +1007,19 @@ begin
         Break;
       if LCode = LClassicalCode then
       begin
-        FKeyShareOffers[1] := FKeyShareOffers[0];
+        LOffers[1] := LOffers[0];
         LI := 0;
         Break;
       end;
     end;
-    FKeyShareOffers[LI].Group := LClassicalGroup;
-    FKeyShareOffers[LI].GroupCode := LClassicalCode;
+    LOffers[LI].Group := LClassicalGroup;
+    LOffers[LI].GroupCode := LClassicalCode;
   end;
   // each share gets its own independently generated key (RFC 9846 4.3.8)
-  for LI := 0 to System.High(FKeyShareOffers) do
-    FKeyShareOffers[LI].Group.GenerateKeyPair(FKeyShareOffers[LI].PrivateKey,
-      FKeyShareOffers[LI].PublicShare);
+  for LI := 0 to System.High(LOffers) do
+    LOffers[LI].Group.GenerateKeyPair(LOffers[LI].PrivateKey, LOffers[LI].PublicShare);
+  // published only once complete, so a failed generation leaves no key behind
+  FKeyShareOffers := LOffers;
   // resumption: pop one cached session for this server. A 1.3 session is offered as a PSK,
   // whose single hash the transcript runs under from the start so the binder can be MAC'd
   // and (if accepted) the handshake continues under it (RFC 9846 4.3.11). A cached 1.2
@@ -1200,6 +1204,7 @@ var
   LShared: ISecretBuffer;
   LNegotiatedVersion: UInt16;
   LI, LSelected: Int32;
+  LPrivate: IKeyExchangePrivateKey;
 begin
   LHello := THandshakeMessages.DecodeServerHello(AMessage.Body);
 
@@ -1334,10 +1339,10 @@ begin
 
     FCurrentGroup := FKeyShareOffers[LSelected].Group;
     FCurrentGroupCode := FKeyShareOffers[LSelected].GroupCode;
-    FCurrentGroup.Decapsulate(FKeyShareOffers[LSelected].PrivateKey,
-      LContext.SelectedKeyShare.KeyExchange, LShared);
-    // every offered private key is spent, selected or not; release them now so they are wiped
+    // every offered key is spent: drop them before decapsulating, so a bad peer share leaves none
+    LPrivate := FKeyShareOffers[LSelected].PrivateKey;
     FKeyShareOffers := nil;
+    FCurrentGroup.Decapsulate(LPrivate, LContext.SelectedKeyShare.KeyExchange, LShared);
 
     // the server accepted a PSK iff it echoed pre_shared_key with our identity index; that
     // index must be within the list we offered (RFC 9846 4.3.11), and the selected suite's
@@ -1638,8 +1643,7 @@ begin
           TTlsAlertDescription.IllegalParameter, @SHelloRetryNoGroup);
       FCurrentGroup := LNewGroup;
       FCurrentGroupCode := LContext.HelloRetryGroup;
-      // release every offered key before the single new one
-      FKeyShareOffers := nil;
+      // truncating releases a second offer; generating then replaces the remaining key
       SetLength(FKeyShareOffers, 1);
       FKeyShareOffers[0].Group := LNewGroup;
       FKeyShareOffers[0].GroupCode := FCurrentGroupCode;
