@@ -54,7 +54,13 @@ uses
   TlpTls13ServerStateMachine,
   TlpIEch,
   TlpEchServer,
+  TlpArrayUtilities,
+  TlpGrease,
+  TlpINamedGroup,
+  TlpISession,
   MockCryptoProvider,
+  MockNamedGroups,
+  MockSessionStores,
   TlsLibHandshakeTestBase,
   SupportHandshakeDecoder;
 
@@ -92,6 +98,26 @@ type
     /// ALegacyVersion: whether it aborts, and with which alert.</summary>
     function RetryVerdictForLegacyVersion(ALegacyVersion: UInt16;
       out AAlert: TTlsAlertDescription): Boolean;
+    /// <summary>A started client offering AOffered, led by ALead, and its first ClientHello.</summary>
+    function NewShareClient(const AOffered: TArray<UInt16>; ALead: UInt16; AGrease: Boolean;
+      const AGroups: INamedGroupRegistry; const ACache: ISessionCache;
+      out AHello: TBytes): IHandshakeMachine;
+    /// <summary>NewShareClient over the default groups, leading with the hybrid of
+    /// [X25519MLKEM768, SecP256r1MLKEM768, X25519, secp256r1].</summary>
+    function NewHybridLeadClient(AGrease: Boolean; const ACache: ISessionCache;
+      out AHello: TBytes): IHandshakeMachine;
+    function KeySharesOf(const AFramedHello: TBytes): TArray<TTlsKeyShareEntry>;
+    /// <summary>The key_share groups of AFramedHello in wire order, GREASE as 'G'.</summary>
+    function ShareGroups(const AFramedHello: TBytes): string;
+    function KeyShareExtensionBytes(const AFramedHello: TBytes): TBytes;
+    /// <summary>A ServerHello answering a NewShareClient hello with AShare for AGroup.</summary>
+    function ServerHelloSelecting(AGroup: UInt16; const AShare: TBytes): TBytes;
+    /// <summary>A client over three share-tracking groups (hybrid lead, X25519, secp256r1) whose
+    /// released keys are listed in AReleased.</summary>
+    function NewTrackedClient(const AReleased: TStrings): IHandshakeMachine;
+    /// <summary>Checks that AClient refuses a ServerHello selecting AGroup as a group it did not
+    /// key-share, before any decapsulation could refuse the share itself.</summary>
+    procedure CheckUnsharedGroupRefused(const AClient: IHandshakeMachine; AGroup: UInt16);
   protected
     procedure SetUp; override;
   published
@@ -127,6 +153,26 @@ type
     procedure TestBackendServerRejectsRetryClientHelloWithAChangedRandom;
     procedure TestBackendServerRejectsRetryClientHelloWithoutTheInnerMarker;
     procedure TestBackendServerRejectsRetryClientHelloThatAddsTheInnerMarker;
+    procedure TestHybridLeadSendsGreaseHybridAndClassicalShares;
+    procedure TestHybridLeadWithoutGreaseSendsTwoShares;
+    procedure TestClassicalShareKeyIsIndependentOfTheHybridLeg;
+    procedure TestClassicalLeadSendsOneShare;
+    procedure TestHybridOnlyOfferSendsOneShare;
+    procedure TestClassicalShareIsTheFirstOfferedClassicalGroup;
+    procedure TestHintNamingTheClassicalShareKeepsBothShares;
+    procedure TestHintNamingAnotherClassicalGroupLeadsWithItAlone;
+    procedure TestHybridHintOnAClassicalLeadAddsTheClassicalShareInOfferOrder;
+    procedure TestServerSelectingTheClassicalShareSetsTheHint;
+    procedure TestClientRejectsServerHelloSelectingAnUnsharedGroup;
+    procedure TestClientRejectsServerHelloSelectingTheGreaseGroup;
+    procedure TestClientRejectsHelloRetryNamingTheClassicalShare;
+    procedure TestClientRejectsHelloRetryNamingTheHybridShare;
+    procedure TestGroupRetrySendsTheRequestedShareAlone;
+    procedure TestServerHelloAfterAGroupRetryCannotSelectTheDroppedShare;
+    procedure TestCookieOnlyRetryRepeatsTheKeyShares;
+    procedure TestSelectingTheLeadReleasesBothKeys;
+    procedure TestSelectingTheClassicalShareReleasesBothKeys;
+    procedure TestGroupRetryReleasesBothKeys;
   end;
 
 implementation
@@ -1077,6 +1123,393 @@ begin
   CheckTrue(FailAlertOf(LServer.ProcessMessage(TSupportHandshakeDecoder.HandshakeMessage(LCh2)), LAlert),
     'a retry that adds the inner marker aborts at a backend');
   CheckTrue(LAlert = TTlsAlertDescription.IllegalParameter, 'it is illegal_parameter');
+end;
+
+function TTestHelloRetryRequest.NewShareClient(const AOffered: TArray<UInt16>; ALead: UInt16;
+  AGrease: Boolean; const AGroups: INamedGroupRegistry; const ACache: ISessionCache;
+  out AHello: TBytes): IHandshakeMachine;
+var
+  LParams: TClientHandshakeParams;
+begin
+  LParams := Default(TClientHandshakeParams);
+  LParams.Clock := TSystemClock.Create;
+  LParams.Crypto := Crypto;
+  LParams.Inspector := Pkix.Certificates;
+  CheckTrue(AGroups.TryGet(ALead, LParams.Group), 'the lead group is registered');
+  LParams.GroupCode := ALead;
+  LParams.OfferedGroups := AOffered;
+  LParams.GroupRegistry := AGroups;
+  LParams.Grease := AGrease;
+  LParams.SessionCache := ACache;
+  LParams.CipherSuites := TCipherSuiteRegistry.CreateDefault(Crypto);
+  LParams.ExtensionRegistry := TCoreExtensions.CreateDefaultRegistry;
+  LParams.OfferedSuites := TArray<UInt16>.Create(TCipherSuites13.Aes128GcmSha256);
+  LParams.OfferedSchemes := TArray<UInt16>.Create(TSignatureSchemes.EcdsaSecp256r1Sha256);
+  LParams.ClientRandom := DecodeHex(StringOfChar('1', 64));
+  LParams.LegacySessionId := DecodeHex(StringOfChar('3', 64));
+  Result := TTls13ClientStateMachine.Create(LParams);
+  AHello := AllSendHandshake(Result.Start)[0];
+end;
+
+function TTestHelloRetryRequest.NewHybridLeadClient(AGrease: Boolean;
+  const ACache: ISessionCache; out AHello: TBytes): IHandshakeMachine;
+begin
+  Result := NewShareClient(TArray<UInt16>.Create(TNamedGroupCatalog.X25519MlKem768,
+    TNamedGroupCatalog.SecP256r1MlKem768, TNamedGroupCatalog.X25519,
+    TNamedGroupCatalog.Secp256r1), TNamedGroupCatalog.X25519MlKem768, AGrease,
+    TNamedGroups.CreateDefaultRegistry(Crypto), ACache, AHello);
+end;
+
+function TTestHelloRetryRequest.KeySharesOf(
+  const AFramedHello: TBytes): TArray<TTlsKeyShareEntry>;
+var
+  LCodec: IExtensionBlockCodec;
+  LContext: TExtensionContext;
+begin
+  LCodec := TExtensionBlockCodec.Create(TCoreExtensions.CreateDefaultRegistry);
+  LContext := TExtensionContext.Create;
+  try
+    LCodec.ConsumeBlock(LContext, TTlsExtensionContextKind.ClientHello,
+      THandshakeMessages.DecodeClientHello(
+      TSupportHandshakeDecoder.HandshakeMessage(AFramedHello).Body).Extensions);
+    Result := LContext.ClientKeyShares;
+  finally
+    LContext.Free;
+  end;
+end;
+
+function TTestHelloRetryRequest.ShareGroups(const AFramedHello: TBytes): string;
+var
+  LShare: TTlsKeyShareEntry;
+  LGroup: string;
+begin
+  Result := '';
+  for LShare in KeySharesOf(AFramedHello) do
+  begin
+    if TGrease.IsGrease(LShare.Group) then
+      LGroup := 'G'
+    else
+      LGroup := IntToStr(LShare.Group);
+    if Result <> '' then
+      Result := Result + ',';
+    Result := Result + LGroup;
+  end;
+end;
+
+function TTestHelloRetryRequest.KeyShareExtensionBytes(const AFramedHello: TBytes): TBytes;
+var
+  LEntry: TExtensionEntry;
+begin
+  CheckTrue(TExtensionVector.Parse(THandshakeMessages.DecodeClientHello(
+    TSupportHandshakeDecoder.HandshakeMessage(AFramedHello).Body).Extensions)
+    .TryFind(TExtensionTypes.KeyShare, LEntry), 'the hello carries key_share');
+  Result := LEntry.Data;
+end;
+
+function TTestHelloRetryRequest.ServerHelloSelecting(AGroup: UInt16;
+  const AShare: TBytes): TBytes;
+var
+  LCodec: IExtensionBlockCodec;
+  LContext: TExtensionContext;
+  LHello: TTlsServerHello;
+begin
+  LCodec := TExtensionBlockCodec.Create(TCoreExtensions.CreateDefaultRegistry);
+  LContext := TExtensionContext.Create;
+  try
+    LContext.SelectedVersion := TlsWireVersionTls13;
+    LContext.SelectedKeyShare.Group := AGroup;
+    LContext.SelectedKeyShare.KeyExchange := AShare;
+    LHello.Random := DecodeHex(StringOfChar('2', 64));
+    LHello.LegacySessionIdEcho := DecodeHex(StringOfChar('3', 64));
+    LHello.CipherSuite := TCipherSuites13.Aes128GcmSha256;
+    LHello.Extensions := LCodec.ProduceBlock(LContext, TTlsExtensionContextKind.ServerHello);
+  finally
+    LContext.Free;
+  end;
+  Result := THandshakeFraming.Frame(TTlsHandshakeType.ServerHello,
+    THandshakeMessages.EncodeServerHello(LHello));
+end;
+
+function TTestHelloRetryRequest.NewTrackedClient(const AReleased: TStrings): IHandshakeMachine;
+var
+  LShare, LShared, LHello: TBytes;
+begin
+  LShare := Filled($AB, 32);
+  LShared := Filled($CD, 32);
+  Result := NewShareClient(TArray<UInt16>.Create(TNamedGroupCatalog.X25519MlKem768,
+    TNamedGroupCatalog.X25519, TNamedGroupCatalog.Secp256r1),
+    TNamedGroupCatalog.X25519MlKem768, False, TNamedGroups.CreateRegistry(
+    TArray<INamedGroup>.Create(
+    TFixedSecretGroup.Create(TNamedGroupCatalog.X25519MlKem768, TNamedGroupKind.Hybrid,
+    LShare, LShared, AReleased),
+    TFixedSecretGroup.Create(TNamedGroupCatalog.X25519, TNamedGroupKind.Ecdhe, LShare,
+    LShared, AReleased),
+    TFixedSecretGroup.Create(TNamedGroupCatalog.Secp256r1, TNamedGroupKind.Ecdhe, LShare,
+    LShared, AReleased))), nil, LHello);
+end;
+
+procedure TTestHelloRetryRequest.TestHybridLeadSendsGreaseHybridAndClassicalShares;
+var
+  LHello: TBytes;
+begin
+  NewHybridLeadClient(True, nil, LHello);
+  CheckEquals('G,4588,29', ShareGroups(LHello), 'GREASE, the hybrid, then X25519');
+end;
+
+procedure TTestHelloRetryRequest.TestHybridLeadWithoutGreaseSendsTwoShares;
+var
+  LHello: TBytes;
+begin
+  NewHybridLeadClient(False, nil, LHello);
+  CheckEquals('4588,29', ShareGroups(LHello), 'the hybrid, then X25519');
+end;
+
+procedure TTestHelloRetryRequest.TestClassicalShareKeyIsIndependentOfTheHybridLeg;
+var
+  LHello: TBytes;
+  LShares: TArray<TTlsKeyShareEntry>;
+begin
+  NewHybridLeadClient(False, nil, LHello);
+  LShares := KeySharesOf(LHello);
+  CheckEquals(1216, System.Length(LShares[0].KeyExchange), 'the hybrid share');
+  CheckEquals(32, System.Length(LShares[1].KeyExchange), 'the X25519 share');
+  // the hybrid is the ML-KEM encapsulation key (1184 bytes) then its X25519 public key
+  CheckFalse(TArrayUtilities.AreEqual(System.Copy(LShares[0].KeyExchange, 1184, 32),
+    LShares[1].KeyExchange), 'the two X25519 keys differ (RFC 9846 4.3.8)');
+end;
+
+procedure TTestHelloRetryRequest.TestClassicalLeadSendsOneShare;
+var
+  LHello: TBytes;
+begin
+  NewShareClient(TArray<UInt16>.Create(TNamedGroupCatalog.X25519,
+    TNamedGroupCatalog.X25519MlKem768, TNamedGroupCatalog.Secp256r1), TNamedGroupCatalog.X25519,
+    False, TNamedGroups.CreateDefaultRegistry(Crypto), nil, LHello);
+  CheckEquals('29', ShareGroups(LHello), 'a classical lead adds no second share');
+end;
+
+procedure TTestHelloRetryRequest.TestHybridOnlyOfferSendsOneShare;
+var
+  LHello: TBytes;
+begin
+  NewShareClient(TArray<UInt16>.Create(TNamedGroupCatalog.X25519MlKem768),
+    TNamedGroupCatalog.X25519MlKem768, False, TNamedGroups.CreateDefaultRegistry(Crypto), nil,
+    LHello);
+  CheckEquals('4588', ShareGroups(LHello), 'no classical group is offered');
+end;
+
+procedure TTestHelloRetryRequest.TestClassicalShareIsTheFirstOfferedClassicalGroup;
+var
+  LHello: TBytes;
+begin
+  // the lead's own classical component (secp256r1) is offered after X25519
+  NewShareClient(TArray<UInt16>.Create(TNamedGroupCatalog.SecP256r1MlKem768,
+    TNamedGroupCatalog.X25519, TNamedGroupCatalog.Secp256r1),
+    TNamedGroupCatalog.SecP256r1MlKem768, False, TNamedGroups.CreateDefaultRegistry(Crypto), nil,
+    LHello);
+  CheckEquals('4587,29', ShareGroups(LHello), 'the client''s own order picks the classical share');
+end;
+
+procedure TTestHelloRetryRequest.TestHintNamingTheClassicalShareKeepsBothShares;
+var
+  LCache: ISessionCache;
+  LHello: TBytes;
+begin
+  LCache := TMockSessionCache.Create;
+  LCache.SetKxHint('', '', TNamedGroupCatalog.X25519);
+  NewHybridLeadClient(False, LCache, LHello);
+  CheckEquals('4588,29', ShareGroups(LHello), 'the hybrid share is not dropped');
+end;
+
+procedure TTestHelloRetryRequest.TestHintNamingAnotherClassicalGroupLeadsWithItAlone;
+var
+  LCache: ISessionCache;
+  LHello: TBytes;
+begin
+  LCache := TMockSessionCache.Create;
+  LCache.SetKxHint('', '', TNamedGroupCatalog.Secp256r1);
+  NewHybridLeadClient(False, LCache, LHello);
+  CheckEquals('23', ShareGroups(LHello), 'a hint outside the default shares leads alone');
+end;
+
+procedure TTestHelloRetryRequest.TestHybridHintOnAClassicalLeadAddsTheClassicalShareInOfferOrder;
+var
+  LCache: ISessionCache;
+  LHello: TBytes;
+begin
+  LCache := TMockSessionCache.Create;
+  LCache.SetKxHint('', '', TNamedGroupCatalog.X25519MlKem768);
+  NewShareClient(TArray<UInt16>.Create(TNamedGroupCatalog.X25519,
+    TNamedGroupCatalog.X25519MlKem768, TNamedGroupCatalog.Secp256r1), TNamedGroupCatalog.X25519,
+    False, TNamedGroups.CreateDefaultRegistry(Crypto), LCache, LHello);
+  CheckEquals('29,4588', ShareGroups(LHello), 'the hinted hybrid and X25519, in offer order');
+end;
+
+procedure TTestHelloRetryRequest.TestServerSelectingTheClassicalShareSetsTheHint;
+var
+  LCache: ISessionCache;
+  LClient: IHandshakeMachine;
+  LHello, LShare: TBytes;
+  LPriv: IKeyExchangePrivateKey;
+  LAlert: TTlsAlertDescription;
+begin
+  LCache := TMockSessionCache.Create;
+  LClient := NewHybridLeadClient(False, LCache, LHello);
+  TNamedGroups.CreateX25519(Crypto).GenerateKeyPair(LPriv, LShare);
+  CheckFalse(FailAlertOf(LClient.ProcessMessage(TSupportHandshakeDecoder.HandshakeMessage(
+    ServerHelloSelecting(TNamedGroupCatalog.X25519, LShare))), LAlert),
+    'the ServerHello selecting the classical share is accepted');
+  CheckEquals(TNamedGroupCatalog.X25519, LCache.KxHint('', ''), 'the hint is the selected group');
+end;
+
+procedure TTestHelloRetryRequest.CheckUnsharedGroupRefused(const AClient: IHandshakeMachine;
+  AGroup: UInt16);
+var
+  LEffects: TArray<THandshakeEffect>;
+  LEffect: THandshakeEffect;
+  LAlert: TTlsAlertDescription;
+  LReason: string;
+begin
+  LEffects := AClient.ProcessMessage(TSupportHandshakeDecoder.HandshakeMessage(
+    ServerHelloSelecting(AGroup, Filled($AB, 32))));
+  CheckTrue(FailAlertOf(LEffects, LAlert), 'it aborts');
+  CheckTrue(LAlert = TTlsAlertDescription.IllegalParameter, 'with illegal_parameter');
+  LReason := '';
+  for LEffect in LEffects do
+    if LEffect.Kind = THandshakeEffectKind.Fail then
+      LReason := LEffect.Reason;
+  CheckEquals('the server selected a key share group that was not offered', LReason,
+    'the group is refused, not the share');
+end;
+
+procedure TTestHelloRetryRequest.TestClientRejectsServerHelloSelectingAnUnsharedGroup;
+var
+  LHello: TBytes;
+begin
+  // secp256r1 is offered but has no key_share
+  CheckUnsharedGroupRefused(NewHybridLeadClient(False, nil, LHello),
+    TNamedGroupCatalog.Secp256r1);
+end;
+
+procedure TTestHelloRetryRequest.TestClientRejectsServerHelloSelectingTheGreaseGroup;
+var
+  LClient: IHandshakeMachine;
+  LHello: TBytes;
+begin
+  LClient := NewHybridLeadClient(True, nil, LHello);
+  CheckUnsharedGroupRefused(LClient, KeySharesOf(LHello)[0].Group);
+end;
+
+procedure TTestHelloRetryRequest.TestClientRejectsHelloRetryNamingTheClassicalShare;
+var
+  LClient: IHandshakeMachine;
+  LHello: TBytes;
+  LAlert: TTlsAlertDescription;
+begin
+  LClient := NewHybridLeadClient(False, nil, LHello);
+  CheckTrue(FailAlertOf(LClient.ProcessMessage(TSupportHandshakeDecoder.HandshakeMessage(
+    BuildHrr(TNamedGroupCatalog.X25519, TCipherSuites13.Aes128GcmSha256, nil,
+    DecodeHex(StringOfChar('3', 64)), TlsWireVersionTls13))), LAlert), 'it aborts');
+  CheckTrue(LAlert = TTlsAlertDescription.IllegalParameter, 'with illegal_parameter');
+end;
+
+procedure TTestHelloRetryRequest.TestClientRejectsHelloRetryNamingTheHybridShare;
+var
+  LClient: IHandshakeMachine;
+  LHello: TBytes;
+  LAlert: TTlsAlertDescription;
+begin
+  LClient := NewHybridLeadClient(False, nil, LHello);
+  CheckTrue(FailAlertOf(LClient.ProcessMessage(TSupportHandshakeDecoder.HandshakeMessage(
+    BuildHrr(TNamedGroupCatalog.X25519MlKem768, TCipherSuites13.Aes128GcmSha256,
+    DecodeHex('a1b2c3'), DecodeHex(StringOfChar('3', 64)), TlsWireVersionTls13))), LAlert),
+    'it aborts, a cookie notwithstanding');
+  CheckTrue(LAlert = TTlsAlertDescription.IllegalParameter, 'with illegal_parameter');
+end;
+
+procedure TTestHelloRetryRequest.TestGroupRetrySendsTheRequestedShareAlone;
+var
+  LClient: IHandshakeMachine;
+  LHello: TBytes;
+begin
+  LClient := NewHybridLeadClient(True, nil, LHello);
+  LHello := AllSendHandshake(LClient.ProcessMessage(TSupportHandshakeDecoder.HandshakeMessage(
+    BuildHrr(TNamedGroupCatalog.Secp256r1, TCipherSuites13.Aes128GcmSha256, nil,
+    DecodeHex(StringOfChar('3', 64)), TlsWireVersionTls13))))[0];
+  CheckEquals('23', ShareGroups(LHello), 'exactly the requested share, with no GREASE');
+end;
+
+procedure TTestHelloRetryRequest.TestServerHelloAfterAGroupRetryCannotSelectTheDroppedShare;
+var
+  LClient: IHandshakeMachine;
+  LHello: TBytes;
+  LAlert: TTlsAlertDescription;
+begin
+  LClient := NewHybridLeadClient(False, nil, LHello);
+  CheckFalse(FailAlertOf(LClient.ProcessMessage(TSupportHandshakeDecoder.HandshakeMessage(
+    BuildHrr(TNamedGroupCatalog.Secp256r1, TCipherSuites13.Aes128GcmSha256, nil,
+    DecodeHex(StringOfChar('3', 64)), TlsWireVersionTls13))), LAlert), 'the retry is accepted');
+  CheckUnsharedGroupRefused(LClient, TNamedGroupCatalog.X25519);
+end;
+
+procedure TTestHelloRetryRequest.TestCookieOnlyRetryRepeatsTheKeyShares;
+var
+  LClient: IHandshakeMachine;
+  LHello, LRetry: TBytes;
+begin
+  LClient := NewHybridLeadClient(True, nil, LHello);
+  LRetry := AllSendHandshake(LClient.ProcessMessage(TSupportHandshakeDecoder.HandshakeMessage(
+    BuildHrr(0, TCipherSuites13.Aes128GcmSha256, DecodeHex('a1b2c3'),
+    DecodeHex(StringOfChar('3', 64)), TlsWireVersionTls13))))[0];
+  CheckEqualBytes('key_share is unchanged (RFC 9846 4.2.2)', KeyShareExtensionBytes(LHello),
+    KeyShareExtensionBytes(LRetry));
+end;
+
+procedure TTestHelloRetryRequest.TestSelectingTheLeadReleasesBothKeys;
+var
+  LReleased: TStringList;
+  LClient: IHandshakeMachine;
+  LAlert: TTlsAlertDescription;
+begin
+  LReleased := Own<TStringList>(TStringList.Create);
+  LClient := NewTrackedClient(LReleased);
+  CheckEquals(0, LReleased.Count, 'both keys are live until the ServerHello');
+  CheckFalse(FailAlertOf(LClient.ProcessMessage(TSupportHandshakeDecoder.HandshakeMessage(
+    ServerHelloSelecting(TNamedGroupCatalog.X25519MlKem768, Filled($AB, 32)))), LAlert),
+    'the ServerHello is accepted');
+  CheckTrue(LReleased.IndexOf('29') >= 0, 'the unselected classical key is released');
+  CheckTrue(LReleased.IndexOf('4588') >= 0, 'the selected hybrid key is released');
+end;
+
+procedure TTestHelloRetryRequest.TestSelectingTheClassicalShareReleasesBothKeys;
+var
+  LReleased: TStringList;
+  LClient: IHandshakeMachine;
+  LAlert: TTlsAlertDescription;
+begin
+  LReleased := Own<TStringList>(TStringList.Create);
+  LClient := NewTrackedClient(LReleased);
+  CheckFalse(FailAlertOf(LClient.ProcessMessage(TSupportHandshakeDecoder.HandshakeMessage(
+    ServerHelloSelecting(TNamedGroupCatalog.X25519, Filled($AB, 32)))), LAlert),
+    'the ServerHello is accepted');
+  CheckTrue(LReleased.IndexOf('4588') >= 0, 'the unselected hybrid key is released');
+  CheckTrue(LReleased.IndexOf('29') >= 0, 'the selected classical key is released');
+end;
+
+procedure TTestHelloRetryRequest.TestGroupRetryReleasesBothKeys;
+var
+  LReleased: TStringList;
+  LClient: IHandshakeMachine;
+  LAlert: TTlsAlertDescription;
+begin
+  LReleased := Own<TStringList>(TStringList.Create);
+  LClient := NewTrackedClient(LReleased);
+  CheckFalse(FailAlertOf(LClient.ProcessMessage(TSupportHandshakeDecoder.HandshakeMessage(
+    BuildHrr(TNamedGroupCatalog.Secp256r1, TCipherSuites13.Aes128GcmSha256, nil,
+    DecodeHex(StringOfChar('3', 64)), TlsWireVersionTls13))), LAlert), 'the retry is accepted');
+  CheckTrue(LReleased.IndexOf('29') >= 0, 'the classical key is released');
+  CheckTrue(LReleased.IndexOf('4588') >= 0, 'the hybrid key is released');
+  CheckEquals(-1, LReleased.IndexOf('23'), 'the new key is live');
 end;
 
 initialization
