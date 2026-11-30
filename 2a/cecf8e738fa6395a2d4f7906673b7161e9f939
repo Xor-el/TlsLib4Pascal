@@ -1,0 +1,21 @@
+docs/cookbook.md
+  s_8134b4ca93c4b1::t_a2134a2dc3dd43 253-256
+docs/security-model.md
+  s_8134b4ca93c4b1::t_fe2405f3ed3d7c 170-175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2acecf8e738fa6395a2d4f7906673b7161e9f939",
+  "prompts": {},
+  "sessions": {
+    "s_8134b4ca93c4b1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a2c128a272d8588a4",
+        "model": "unknown"
+      },
+      "human_author": "Ugochukwu Mmaduekwe <ugo4brain@gmail.com>"
+    }
+  }
+}
