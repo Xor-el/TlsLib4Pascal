@@ -167,10 +167,19 @@ The correctness/security story is enforced continuously, not once:
 
 These are intentional and documented — flagging them up front so they aren't mistaken for defects:
 
-- **Single `key_share` model.** The client offers one `key_share` (its most-preferred group), not a
-  classical+PQ pair. The observable consequence is an extra HelloRetryRequest when the peer's selected
-  group differs — verified to interop (direct and HRR) against OpenSSL 3.5+ / BoringSSL. This is *not*
-  BoringSSL's multi-key_share prediction, and the corresponding BoGo cases are disabled by policy.
+- **At most two `key_share` entries.** A client whose leading group is post-quantum (hybrid or KEM)
+  also sends one share for the first classical group it offers, with its own independently generated
+  key, at the cost of one more key generation. So a TLS 1.3 client has at most one share of each kind.
+  A classical leading group sends that one share alone: no post-quantum share is added behind it. Any
+  other group needs a HelloRetryRequest.
+- **A server may take the classical share.** A server that picks among the shares it was sent, and
+  ranks the classical group above the hybrid, negotiates the classical group without a retry. That
+  loses post-quantum protection against recording for later decryption. To require it, offer no
+  classical group.
+- **Key-exchange hint.** A cached hint naming the configured leading group, or the classical group
+  sent beside it, changes nothing, so a classical choice never drops the post-quantum share. Another
+  hinted group leads; a hinted post-quantum group also brings the classical share. Encrypted Client
+  Hello ignores the hint.
 - **No cryptographic-module claim.** TlsLib is not a validated module. `TlsLib.Compliance` reports
   which validated OS module serves the primitives, from a shipped table keyed on the OS build and
   product type, and checked against the process architecture, native machine, firmware and loaded

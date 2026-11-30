@@ -249,9 +249,11 @@ LConfig := TTlsPresets.Hardened(Crypto, Pkix).Client
   .Build;
 ```
 
-A note on interop: because TlsLib4Pascal sends a **single** key_share (for its most-preferred group),
-a Compatible-preset client talking to a PQ-preferring server completes via one HelloRetryRequest —
-normal and automatic. X25519MLKEM768 is interop-verified against OpenSSL 3.5+ and BoringSSL.
+A note on interop: a client that leads with a hybrid (Hardened, Strict) also sends a share for the
+first classical group it offers, so a classical-only server needs no HelloRetryRequest. A
+Compatible-preset client leads with X25519 and sends that share alone, so a server that insists on the
+hybrid answers with one HelloRetryRequest, which is normal and automatic. X25519MLKEM768 is
+interop-verified against OpenSSL 3.5+ and BoringSSL.
 
 ## Trust a private CA, the OS store, or a pinned key
 
