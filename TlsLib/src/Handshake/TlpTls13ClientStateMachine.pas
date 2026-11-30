@@ -224,12 +224,19 @@ type
       Session: IResumableSession;
       Key: string;
     end;
+    TKeyShareOffer = record
+      Group: INamedGroup;
+      GroupCode: UInt16;
+      PrivateKey: IKeyExchangePrivateKey;
+      PublicShare: TBytes;
+    end;
   var
     FParams: TClientHandshakeParams;
     // ITls13ClientReplay: a supplied ClientHello emitted verbatim, empty otherwise
     FVerbatimClientHello: TBytes;
-    FEphemeralPrivate: IKeyExchangePrivateKey;
-    FEphemeralPublic: TBytes;
+    // live key_share entries in wire order (RFC 9846 4.3.8); clearing them wipes the private keys
+    FKeyShareOffers: TArray<TKeyShareOffer>;
+    // the lead key_share group until the ServerHello, then the negotiated group
     FCurrentGroup: INamedGroup;
     FCurrentGroupCode: UInt16;
     // the client random and expected server identity actually in force: the outer FParams values,
@@ -239,13 +246,9 @@ type
     FExpectedName: TServerName;
     FCookie: TBytes;
     FRetried: Boolean;
-    /// <summary>The GREASE seed, chosen once for the first ClientHello and reused on a
-    /// HelloRetryRequest retry so the retry's GREASE codepoints match the first exactly
-    /// (RFC 9846 4.2.2 requires an otherwise-identical second ClientHello). -1 until chosen.</summary>
+    /// <summary>The GREASE seed (-1 until chosen), kept for the retry (RFC 9846 4.2.2).</summary>
     FGreaseSeed: Int32;
-    /// <summary>Whether the HelloRetryRequest requested a key_share group change. On a group
-    /// change the retry sends a single key_share for the new group (no GREASE); a cookie-only
-    /// retry keeps the first ClientHello's key_share unchanged (RFC 9846 4.2.2).</summary>
+    /// <summary>The retry changed the group, so it sends that share alone (RFC 9846 4.2.2).</summary>
     FHrrChangedGroup: Boolean;
     /// <summary>Guards the single middlebox-compatibility change_cipher_spec so it is
     /// emitted at most once (RFC 9846 E.4).</summary>
@@ -472,6 +475,9 @@ type
     property EarlyDataOffered: Boolean read FEarlyDataOffered;
   end;
 
+resourcestring
+  SUnofferedGroup = 'the server selected a key share group that was not offered';
+
 implementation
 
 resourcestring
@@ -484,7 +490,6 @@ resourcestring
   SUnsupportedSelectedVersion = 'the server did not select TLS 1.3';
   SSupportedVersionsBelowTls13 =
     'the ServerHello carries supported_versions selecting a version below TLS 1.3';
-  SUnofferedGroup = 'the server selected a key share group that was not offered';
   SMissingServerKeyShare = 'the ServerHello carries no key_share for the asymmetric key exchange';
   SEarlyDataWithoutPsk =
     'EncryptedExtensions carries early_data but no offered PSK was accepted';
@@ -595,7 +600,7 @@ var
   LHello: TTlsClientHello;
   LGroups, LSchemes, LSuites: TArray<UInt16>;
   LBlock: TBytes;
-  LSeed, LI: Int32;
+  LSeed, LI, LFirstReal: Int32;
 begin
   Result := nil;
   LSeed := 0; // only meaningful under GREASE
@@ -634,9 +639,16 @@ begin
       TCertificateCompression.Algorithms(FParams.CertificateDecompressors);
     // a retry echoes the server's cookie verbatim (empty on the first ClientHello)
     LContext.Cookie := FCookie;
-    SetLength(LContext.ClientKeyShares, 1);
-    LContext.ClientKeyShares[0].Group := FCurrentGroupCode;
-    LContext.ClientKeyShares[0].KeyExchange := FEphemeralPublic;
+    // a GREASE share leads the real ones, except on a group-change retry
+    LFirstReal := 0;
+    if FParams.Grease and not (FRetried and FHrrChangedGroup) then
+      LFirstReal := 1;
+    SetLength(LContext.ClientKeyShares, LFirstReal + System.Length(FKeyShareOffers));
+    for LI := 0 to System.High(FKeyShareOffers) do
+    begin
+      LContext.ClientKeyShares[LFirstReal + LI].Group := FKeyShareOffers[LI].GroupCode;
+      LContext.ClientKeyShares[LFirstReal + LI].KeyExchange := FKeyShareOffers[LI].PublicShare;
+    end;
 
     // sprinkle distinct GREASE codepoints across the offers so a conformant server
     // ignores them (RFC 8701); the GREASE key_share group is also in supported_groups
@@ -653,12 +665,10 @@ begin
       LSchemes := TGrease.Prepend(LSchemes, TGrease.ValueAt(LSeed + 2));
       LSuites := TGrease.Prepend(LSuites, TGrease.ValueAt(LSeed + 3));
       // a group-change retry MUST carry exactly one KeyShareEntry - the requested group
-      // (RFC 9846 4.2.2), so drop the GREASE share then. The first ClientHello, and a
+      // (RFC 9846 4.2.2), so it has no GREASE share. The first ClientHello, and a
       // cookie-only retry (whose key_share must stay identical to it), keep the GREASE share.
-      if not (FRetried and FHrrChangedGroup) then
+      if LFirstReal = 1 then
       begin
-        SetLength(LContext.ClientKeyShares, 2);
-        LContext.ClientKeyShares[1] := LContext.ClientKeyShares[0];
         LContext.ClientKeyShares[0].Group := TGrease.ValueAt(LSeed + 1);
         LContext.ClientKeyShares[0].KeyExchange := TBytes.Create(0);
       end;
@@ -950,21 +960,31 @@ var
   L13: ITls13ResumableSession;
   L12: ITls12ResumableSession;
   LPskSuite: TTlsCipherSuite;
-  LHint: UInt16;
-  LHintGroup: INamedGroup;
+  LHint, LCode, LClassicalCode: UInt16;
+  LHintGroup, LGroup, LClassicalGroup: INamedGroup;
+  LOffers: TArray<TKeyShareOffer>;
+  LI: Int32;
   LSessionTaken: Boolean;
 begin
-  // key-exchange hint: lead the key_share with the group the server last selected for this
-  // server, to avoid a HelloRetryRequest. Only an offered, resolvable group is honored. Under
-  // Encrypted Client Hello the hint is not used: the outer key_share group would then vary with
-  // prior negotiations, an avoidable cross-connection correlation signal, so ECH connections
-  // always lead with the configured preference.
+  // the first offered classical group, which a non-classical lead also key-shares
+  LClassicalCode := 0;
+  if (System.Length(FVerbatimClientHello) = 0) and (FParams.GroupRegistry <> nil) then
+    for LCode in FParams.OfferedGroups do
+      if FParams.GroupRegistry.TryGet(LCode, LGroup) and
+        (LGroup.Kind = TNamedGroupKind.Ecdhe) then
+      begin
+        LClassicalCode := LCode;
+        LClassicalGroup := LGroup;
+        Break;
+      end;
+  // lead with the server's last group unless shared by default; not under ECH (reveals history)
   if (FParams.SessionCache <> nil) and (FParams.GroupRegistry <> nil) and
     (not FEchOrch.Active) then
   begin
     LHint := FParams.SessionCache.KxHint(CacheServerIdentity(FCreationPartition),
       FParams.ServerName);
     if (LHint <> 0) and (LHint <> FCurrentGroupCode) and
+      ((LHint <> LClassicalCode) or (FCurrentGroup.Kind = TNamedGroupKind.Ecdhe)) and
       (TArrayUtilities.Contains<UInt16>(FParams.OfferedGroups, LHint)) and
       FParams.GroupRegistry.TryGet(LHint, LHintGroup) then
     begin
@@ -972,7 +992,34 @@ begin
       FCurrentGroupCode := LHint;
     end;
   end;
-  FCurrentGroup.GenerateKeyPair(FEphemeralPrivate, FEphemeralPublic);
+  SetLength(LOffers, 1);
+  LOffers[0].Group := FCurrentGroup;
+  LOffers[0].GroupCode := FCurrentGroupCode;
+  // a non-classical lead adds the classical share, the two in supported_groups order
+  if (LClassicalCode <> 0) and (LClassicalCode <> FCurrentGroupCode) and
+    (FCurrentGroup.Kind <> TNamedGroupKind.Ecdhe) then
+  begin
+    SetLength(LOffers, 2);
+    LI := 1;
+    for LCode in FParams.OfferedGroups do
+    begin
+      if LCode = FCurrentGroupCode then
+        Break;
+      if LCode = LClassicalCode then
+      begin
+        LOffers[1] := LOffers[0];
+        LI := 0;
+        Break;
+      end;
+    end;
+    LOffers[LI].Group := LClassicalGroup;
+    LOffers[LI].GroupCode := LClassicalCode;
+  end;
+  // each share gets its own independently generated key (RFC 9846 4.3.8)
+  for LI := 0 to System.High(LOffers) do
+    LOffers[LI].Group.GenerateKeyPair(LOffers[LI].PrivateKey, LOffers[LI].PublicShare);
+  // published only once complete, so a failed generation leaves no key behind
+  FKeyShareOffers := LOffers;
   // resumption: pop one cached session for this server. A 1.3 session is offered as a PSK,
   // whose single hash the transcript runs under from the start so the binder can be MAC'd
   // and (if accepted) the handshake continues under it (RFC 9846 4.3.11). A cached 1.2
@@ -1156,6 +1203,8 @@ var
   LExtensions: TExtensionVector;
   LShared: ISecretBuffer;
   LNegotiatedVersion: UInt16;
+  LI, LSelected: Int32;
+  LPrivate: IKeyExchangePrivateKey;
 begin
   LHello := THandshakeMessages.DecodeServerHello(AMessage.Body);
 
@@ -1279,16 +1328,22 @@ begin
       raise EFatalAlertTlsLibException.CreateRes(
         TTlsAlertDescription.MissingExtension, @SMissingServerKeyShare);
 
-    // the selected group must be the one we key-shared (the initial group, or the one
-    // a HelloRetryRequest moved us to), checked before decapsulation (RFC 9846 4.3.8)
-    if LContext.SelectedKeyShare.Group <> FCurrentGroupCode then
+    // the selected group must be one we key-shared, checked before decapsulation (RFC 9846 4.3.8)
+    LSelected := -1;
+    for LI := 0 to System.High(FKeyShareOffers) do
+      if FKeyShareOffers[LI].GroupCode = LContext.SelectedKeyShare.Group then
+        LSelected := LI;
+    if LSelected < 0 then
       raise EFatalAlertTlsLibException.CreateRes(
         TTlsAlertDescription.IllegalParameter, @SUnofferedGroup);
 
-    FCurrentGroup.Decapsulate(FEphemeralPrivate,
-      LContext.SelectedKeyShare.KeyExchange, LShared);
-    // the ephemeral private is spent; release it now so its buffer is wiped
-    FEphemeralPrivate := nil;
+    FCurrentGroup := FKeyShareOffers[LSelected].Group;
+    FCurrentGroupCode := FKeyShareOffers[LSelected].GroupCode;
+    // every offered key is spent: drop them before decapsulating, so a bad peer share leaves none
+    LPrivate := FKeyShareOffers[LSelected].PrivateKey;
+    FKeyShareOffers := nil;
+    FCurrentGroup.Decapsulate(LPrivate, LContext.SelectedKeyShare.KeyExchange, LShared);
+    LPrivate := nil;
 
     // the server accepted a PSK iff it echoed pre_shared_key with our identity index; that
     // index must be within the list we offered (RFC 9846 4.3.11), and the selected suite's
@@ -1338,9 +1393,8 @@ begin
     LContext.Free;
   end;
 
-  // remember the group the server accepted (our key_share, no HelloRetryRequest needed),
-  // so the next initial ClientHello to this server leads with it. Not on an ECH reject: that
-  // group is the public_name server's choice, not the real server's, so it is no hint for it
+  // remember the group the server accepted, so a later ClientHello to it can lead with that. Not
+  // on an ECH reject: that group is the public_name server's choice, not the real server's
   if (FParams.SessionCache <> nil) and (FEchOrch.Status <> TEchStatus.Rejected) then
     FParams.SessionCache.SetKxHint(CacheServerIdentity(FCreationPartition), FParams.ServerName,
       FCurrentGroupCode);
@@ -1505,6 +1559,7 @@ var
   LCh1Hash: IHash;
   LEarlyDataWasOffered: Boolean;
   LSelectedVersion: UInt16;
+  LI: Int32;
 begin
   // at most one HelloRetryRequest per handshake (RFC 9846 4.2.4)
   if FRetried then
@@ -1569,8 +1624,8 @@ begin
       AHello.Extensions);
 
     // a HelloRetryRequest may request a different key_share group, or carry only a cookie
-    // (RFC 9846 4.2.4). When it names a group, it must be one we advertised and must differ
-    // from the group we already key-shared; we then regenerate the key_share for it.
+    // (RFC 9846 4.2.4). When it names a group, it must be one we advertised and none we already
+    // key-shared; we then replace every key_share with one for it.
     if LContext.HelloRetryGroup <> 0 then
     begin
       LOffered := FParams.OfferedGroups;
@@ -1579,16 +1634,21 @@ begin
       if not (TArrayUtilities.Contains<UInt16>(LOffered, LContext.HelloRetryGroup)) then
         raise EFatalAlertTlsLibException.CreateRes(
           TTlsAlertDescription.IllegalParameter, @SHelloRetryUnoffered);
-      if LContext.HelloRetryGroup = FCurrentGroupCode then
-        raise EFatalAlertTlsLibException.CreateRes(
-          TTlsAlertDescription.IllegalParameter, @SHelloRetrySameGroup);
+      for LI := 0 to System.High(FKeyShareOffers) do
+        if FKeyShareOffers[LI].GroupCode = LContext.HelloRetryGroup then
+          raise EFatalAlertTlsLibException.CreateRes(
+            TTlsAlertDescription.IllegalParameter, @SHelloRetrySameGroup);
       if (FParams.GroupRegistry = nil) or
         not FParams.GroupRegistry.TryGet(LContext.HelloRetryGroup, LNewGroup) then
         raise EFatalAlertTlsLibException.CreateRes(
           TTlsAlertDescription.IllegalParameter, @SHelloRetryNoGroup);
       FCurrentGroup := LNewGroup;
       FCurrentGroupCode := LContext.HelloRetryGroup;
-      FCurrentGroup.GenerateKeyPair(FEphemeralPrivate, FEphemeralPublic);
+      // truncating releases a second offer; generating then replaces the remaining key
+      SetLength(FKeyShareOffers, 1);
+      FKeyShareOffers[0].Group := LNewGroup;
+      FKeyShareOffers[0].GroupCode := FCurrentGroupCode;
+      LNewGroup.GenerateKeyPair(FKeyShareOffers[0].PrivateKey, FKeyShareOffers[0].PublicShare);
       FHrrChangedGroup := True;
     end
     else if System.Length(LContext.Cookie) = 0 then

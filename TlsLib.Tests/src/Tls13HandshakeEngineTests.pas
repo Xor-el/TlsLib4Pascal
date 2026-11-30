@@ -40,6 +40,8 @@ uses
   TlpExtensionVector,
   TlpExtensionContext,
   TlpCoreExtensions,
+  TlpNegotiationPolicy,
+  MockSessionStores,
   TlpHandshakeMessage,
   TlpHandshakeMessages,
   TlpITlsHostExtension,
@@ -189,6 +191,12 @@ type
     procedure TestHostExtensionsGoBothWays;
     procedure TestEchAccepted;
     procedure TestEchRejectedFailsTheClientWithEchRequired;
+    procedure TestClassicalServerCompletesOnTheSecondShareWithoutARetry;
+    procedure TestHybridPreferringServerSelectsTheHybridWithoutARetry;
+    procedure TestZeroRttResumptionOverTheSecondShare;
+    procedure TestEchAcceptedOverTheSecondShare;
+    procedure TestEchRejectedOverTheSecondShare;
+    procedure TestEchIgnoresTheKeyExchangeHint;
     procedure TestEchRejectedClientStillAnswersACertificateRequest;
     procedure TestWriteSecretQueuedBeforeAnAlertFailureStaysPullable;
     procedure TestAsyncVerdictParksAndResumes;
@@ -1329,6 +1337,128 @@ begin
   Run(LClient, LServer);
   CheckFailedWith(LClient, TTlsAlertDescription.EchRequired, 'a rejected offer');
   CheckTrue(LClient.ConnectionInfo.EchRejectAborted, 'the facts say the client aborted');
+end;
+
+procedure TTestTls13HandshakeEngine.TestClassicalServerCompletesOnTheSecondShareWithoutARetry;
+var
+  LClient, LServer: ITls13HandshakeEngine;
+begin
+  LClient := NewClient(ClientConfig);
+  LServer := NewServer(ServerBuilder.WithPreferredGroups(
+    TArray<UInt16>.Create(TNamedGroupCatalog.X25519)).Build);
+  Run(LClient, LServer);
+  CheckFalse(LClient.IsTerminal, 'the client completed');
+  CheckFalse(LServer.IsTerminal, 'the server completed');
+  CheckFalse(LClient.ConnectionInfo.HelloRetryRequest, 'no retry');
+  CheckEquals(TNamedGroupCatalog.X25519, LClient.ConnectionInfo.NamedGroup, 'X25519');
+  CheckEquals('D0 R2 W2 D2 W3 R3 C', Describe(FClientLog), 'one hello');
+end;
+
+procedure TTestTls13HandshakeEngine.TestHybridPreferringServerSelectsTheHybridWithoutARetry;
+var
+  LClient: ITls13HandshakeEngine;
+begin
+  LClient := NewClient(ClientConfig);
+  Run(LClient, NewServer(ServerConfig));
+  CheckFalse(LClient.IsTerminal, 'the client completed');
+  CheckFalse(LClient.ConnectionInfo.HelloRetryRequest, 'no retry');
+  CheckEquals(TNamedGroupCatalog.X25519MlKem768, LClient.ConnectionInfo.NamedGroup, 'the hybrid');
+end;
+
+procedure TTestTls13HandshakeEngine.TestZeroRttResumptionOverTheSecondShare;
+var
+  LCache: ISessionCache;
+  LClient, LServer: ITls13HandshakeEngine;
+  LServerBuilder: ITlsServerConfigBuilder;
+  LServerConfig: ITlsServerConfig;
+begin
+  LServerBuilder := ServerBuilder.WithResumption(True).WithSessionTicketKeys(FStek)
+    .WithPreferredGroups(TArray<UInt16>.Create(TNamedGroupCatalog.X25519));
+  LServerBuilder.Tls13.WithTicketCount(1).WithEarlyData(16384).WithAntiReplay(FAntiReplay);
+  LServerConfig := LServerBuilder.Build;
+  LCache := TInMemorySessionCache.Create;
+  Run(NewClient(ClientResuming(LCache, False)), NewServer(LServerConfig));
+  CheckTrue(LCache.Count > 0, 'a ticket was cached');
+  FClientLog.Clear;
+  FServerLog.Clear;
+  LClient := NewClient(ClientResuming(LCache, True));
+  LServer := NewServer(LServerConfig);
+  Run(LClient, LServer);
+  // the cached hint names X25519, which the hello already carries beside the hybrid
+  CheckEquals('G,4588,29', TSupportHandshakeDecoder.KeyShareGroups(
+    FirstData(FClientLog, TTlsEpoch.Plaintext)), 'the resuming hello carries both shares');
+  CheckFalse(LClient.IsTerminal, 'the client completed');
+  CheckFalse(LServer.IsTerminal, 'the server completed');
+  CheckFalse(LClient.ConnectionInfo.HelloRetryRequest, 'no retry');
+  CheckTrue(LServer.ConnectionInfo.EarlyDataAccepted, 'the PSK and 0-RTT were accepted');
+  CheckEquals(TNamedGroupCatalog.X25519, LClient.ConnectionInfo.NamedGroup, 'over X25519');
+end;
+
+procedure TTestTls13HandshakeEngine.TestEchAcceptedOverTheSecondShare;
+var
+  LClient, LServer: ITls13HandshakeEngine;
+  LList: TBytes;
+  LSk: ISecretBuffer;
+  LServerBuilder: ITlsServerConfigBuilder;
+begin
+  LList := EchConfigList($D7, 'cover.example', LSk);
+  LClient := NewClient(ClientBuilder.Tls13.WithEch(TEchClientModes.Enable(LList)).Build);
+  LServerBuilder := ServerBuilder.WithPreferredGroups(
+    TArray<UInt16>.Create(TNamedGroupCatalog.X25519));
+  LServer := NewServer(LServerBuilder.Tls13.WithEchKeyStore(
+    TInMemoryEchKeyStore.FromConfig(LList, LSk, Crypto)).Build);
+  Run(LClient, LServer);
+  CheckFalse(LClient.IsTerminal, 'the client completed');
+  CheckTrue(LClient.ConnectionInfo.EchStatus = TEchStatus.Accepted, 'ECH was accepted');
+  CheckFalse(LClient.ConnectionInfo.HelloRetryRequest, 'no retry');
+  CheckEquals(TNamedGroupCatalog.X25519, LClient.ConnectionInfo.NamedGroup, 'X25519');
+end;
+
+procedure TTestTls13HandshakeEngine.TestEchRejectedOverTheSecondShare;
+var
+  LClient: ITls13HandshakeEngine;
+  LClientList, LServerList: TBytes;
+  LClientSk, LServerSk: ISecretBuffer;
+  LBuilder: ITlsClientConfigBuilder;
+  LServerBuilder: ITlsServerConfigBuilder;
+  LEntry: TExtensionEntry;
+  LHello: TTlsServerHello;
+begin
+  LClientList := EchConfigList($D8, 'localhost', LClientSk);
+  LServerList := EchConfigList($D9, 'localhost', LServerSk);
+  LBuilder := ClientBuilder;
+  LBuilder.WithDangerousDisableServerNameCheck;
+  LClient := NewClient(LBuilder.Tls13.WithEch(TEchClientModes.Enable(LClientList)).Build);
+  LServerBuilder := ServerBuilder.WithPreferredGroups(
+    TArray<UInt16>.Create(TNamedGroupCatalog.X25519));
+  Run(LClient, NewServer(LServerBuilder.Tls13.WithEchKeyStore(
+    TInMemoryEchKeyStore.FromConfig(LServerList, LServerSk, Crypto)).Build));
+  CheckFailedWith(LClient, TTlsAlertDescription.EchRequired, 'a rejected offer');
+  LHello := THandshakeMessages.DecodeServerHello(TSupportHandshakeDecoder.HandshakeMessage(
+    FirstData(FServerLog, TTlsEpoch.Plaintext)).Body);
+  CheckFalse(THelloRetryRequest.IsSentinel(LHello.Random), 'no retry');
+  CheckTrue(TExtensionVector.Parse(LHello.Extensions).TryFind(TExtensionTypes.KeyShare, LEntry),
+    'the ServerHello carries key_share');
+  CheckEqualBytes('the public_name server took the X25519 share', DecodeHex('001d'),
+    System.Copy(LEntry.Data, 0, 2));
+end;
+
+procedure TTestTls13HandshakeEngine.TestEchIgnoresTheKeyExchangeHint;
+var
+  LCache: ISessionCache;
+  LClient: ITls13HandshakeEngine;
+  LList: TBytes;
+  LSk: ISecretBuffer;
+begin
+  LList := EchConfigList($D7, 'cover.example', LSk);
+  LCache := TMockSessionCache.Create;
+  LCache.SetKxHint('', '', TNamedGroupCatalog.Secp256r1);
+  LClient := NewClient(ClientBuilder.WithResumption(True).WithSessionCache(LCache)
+    .WithResumptionScope(FScope).Tls13.WithEch(TEchClientModes.Enable(LList)).Build);
+  LClient.StartHandshake;
+  Deliver(LClient, NewServer(ServerConfig), FClientLog);
+  CheckEquals('G,4588,29', TSupportHandshakeDecoder.KeyShareGroups(
+    FirstData(FClientLog, TTlsEpoch.Plaintext)), 'the configured lead and its classical share');
 end;
 
 procedure TTestTls13HandshakeEngine.TestEchRejectedClientStillAnswersACertificateRequest;

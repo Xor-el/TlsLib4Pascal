@@ -139,7 +139,8 @@ type
     function NewHrrServerWithPolicy(const APolicy: INegotiationPolicy): ITlsEngine;
     function NewP256OnlyClient: ITlsEngine;
     function NewMultiGroupServer: ITlsEngine;
-    function NewHybridClient: ITlsEngine;
+    /// <summary>A hybrid-led client offering AOffered (empty: the hybrid alone).</summary>
+    function NewHybridClient(const AOffered: TArray<UInt16>): ITlsEngine;
     function NewHybridServer: ITlsEngine;
     function NewHybridHrrClient: ITlsEngine;
     function NewHybridHrrServer: ITlsEngine;
@@ -176,6 +177,7 @@ type
     procedure TestHelloRetryRequestRoundTrip;
     procedure TestHybridDirectHandshakeNegotiates4588;
     procedure TestHybridHrrHandshakeNegotiates4588;
+    procedure TestClassicalServerTakesTheSecondShareOfAHybridLead;
     procedure TestMultiGroupServerSelectsClientGroupWithoutHrr;
     procedure TestCoalescedCrossEpochFlightCompletes;
     procedure TestAppDataAcrossRecordsChunkedReads;
@@ -1370,7 +1372,7 @@ begin
     TTls13ServerStateMachine.Create(LParams) as IHandshakeMachine, Crypto);
 end;
 
-function TTestTls13Loopback.NewHybridClient: ITlsEngine;
+function TTestTls13Loopback.NewHybridClient(const AOffered: TArray<UInt16>): ITlsEngine;
 var
   LParams: TClientHandshakeParams;
 begin
@@ -1382,6 +1384,8 @@ begin
   // encaps-key 1184 = 1216 B) key_share, ML-KEM-first on the wire
   LParams.Group := TNamedGroups.CreateX25519MlKem768(Crypto);
   LParams.GroupCode := TNamedGroupCatalog.X25519MlKem768;
+  LParams.OfferedGroups := AOffered;
+  LParams.GroupRegistry := TNamedGroups.CreateDefaultRegistry(Crypto);
   LParams.CipherSuites := TCipherSuiteRegistry.CreateDefault(Crypto);
   LParams.ExtensionRegistry := TCoreExtensions.CreateDefaultRegistry;
   LParams.OfferedSuites := TArray<UInt16>.Create(TCipherSuites13.Aes128GcmSha256);
@@ -1739,7 +1743,7 @@ var
   LHrr: Int32;
   LFromClient, LFromServer: TBytes;
 begin
-  LClient := NewHybridClient;
+  LClient := NewHybridClient(nil);
   LServer := NewHybridServer;
 
   LClient.StartHandshake;
@@ -1805,6 +1809,39 @@ begin
   Pump(LServer, LClient);
   CheckEqualBytes('the client decrypts server application data after the hybrid retry',
     LFromServer, ReadAllApp(LClient));
+end;
+
+procedure TTestTls13Loopback.TestClassicalServerTakesTheSecondShareOfAHybridLead;
+var
+  LClient, LServer: ITlsEngine;
+  LHrr: Int32;
+  LFromClient, LFromServer: TBytes;
+begin
+  LClient := NewHybridClient(TArray<UInt16>.Create(TNamedGroupCatalog.X25519MlKem768,
+    TNamedGroupCatalog.X25519));
+  LServer := NewServer; // X25519 only
+
+  LClient.StartHandshake;
+  LHrr := DriveCountingHrr(LClient, LServer);
+
+  CheckFalse(LClient.IsHandshaking, 'the client completed');
+  CheckFalse(LServer.IsHandshaking, 'the server completed');
+  CheckFalse(LClient.IsTerminal, 'the client did not fail');
+  CheckEquals(0, LHrr, 'no HelloRetryRequest');
+  CheckEquals(Integer(TNamedGroupCatalog.X25519), Integer(LClient.ConnectionInfo.NamedGroup),
+    'the client negotiated X25519');
+
+  LFromClient := DecodeHex('68656c6c6f2066726f6d2074686520636c69656e74');
+  LClient.Write(LFromClient, 0, System.Length(LFromClient));
+  Pump(LClient, LServer);
+  CheckEqualBytes('the server decrypts client application data', LFromClient,
+    ReadAllApp(LServer));
+
+  LFromServer := DecodeHex('68656c6c6f2066726f6d2074686520736572766572');
+  LServer.Write(LFromServer, 0, System.Length(LFromServer));
+  Pump(LServer, LClient);
+  CheckEqualBytes('the client decrypts server application data', LFromServer,
+    ReadAllApp(LClient));
 end;
 
 procedure TTestTls13Loopback.TestCoalescedCrossEpochFlightCompletes;

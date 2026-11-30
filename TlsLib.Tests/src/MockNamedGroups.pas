@@ -19,6 +19,8 @@ interface
 
 uses
   SysUtils,
+  Classes,
+  TlpTlsLibExceptions,
   TlpISecretBuffer,
   TlpSecretBuffer,
   TlpCryptoDomainTypes,
@@ -29,20 +31,33 @@ uses
   TlpNegotiationTypes;
 
 type
-  /// <summary>A key-exchange key double with no real material.</summary>
+  /// <summary>A key-exchange key double with no real material; given a ledger, its release adds
+  /// its group's code to it.</summary>
   TFixedSecretKey = class sealed(TInterfacedObject, IKeyExchangePrivateKey)
+  strict private
+    FCode: UInt16;
+    FReleased: TStrings;
   public
+    constructor Create(ACode: UInt16; const AReleased: TStrings); overload;
+    destructor Destroy; override;
     function Usage: TKeyAgreementUsage;
     function ExportRaw: ISecretBuffer;
   end;
 
-  /// <summary>An X25519-coded group that yields a fixed share and shared secret.</summary>
+  /// <summary>A group that yields a fixed share and shared secret: X25519-coded, or of a given
+  /// code and kind with keys that report their release to a ledger. An empty share makes key
+  /// generation fail, and an empty secret makes decapsulation fail.</summary>
   TFixedSecretGroup = class sealed(TInterfacedObject, INamedGroup)
   strict private
     FShare: TBytes;
     FShared: TBytes;
+    FCode: UInt16;
+    FKind: TNamedGroupKind;
+    FReleased: TStrings;
   public
-    constructor Create(const AShare, AShared: TBytes);
+    constructor Create(const AShare, AShared: TBytes); overload;
+    constructor Create(ACode: UInt16; AKind: TNamedGroupKind; const AShare, AShared: TBytes;
+      const AReleased: TStrings); overload;
     function Code: UInt16;
     function Name: string;
     function Kind: TNamedGroupKind;
@@ -91,6 +106,20 @@ implementation
 
 { TFixedSecretKey }
 
+constructor TFixedSecretKey.Create(ACode: UInt16; const AReleased: TStrings);
+begin
+  inherited Create;
+  FCode := ACode;
+  FReleased := AReleased;
+end;
+
+destructor TFixedSecretKey.Destroy;
+begin
+  if FReleased <> nil then
+    FReleased.Add(IntToStr(FCode));
+  inherited Destroy;
+end;
+
 function TFixedSecretKey.Usage: TKeyAgreementUsage;
 begin
   Result := TKeyAgreementUsage.Ephemeral;
@@ -108,11 +137,24 @@ begin
   inherited Create;
   FShare := AShare;
   FShared := AShared;
+  FCode := TNamedGroupCatalog.X25519;
+  FKind := TNamedGroupKind.Ecdhe;
+end;
+
+constructor TFixedSecretGroup.Create(ACode: UInt16; AKind: TNamedGroupKind;
+  const AShare, AShared: TBytes; const AReleased: TStrings);
+begin
+  inherited Create;
+  FShare := AShare;
+  FShared := AShared;
+  FCode := ACode;
+  FKind := AKind;
+  FReleased := AReleased;
 end;
 
 function TFixedSecretGroup.Code: UInt16;
 begin
-  Result := TNamedGroupCatalog.X25519;
+  Result := FCode;
 end;
 
 function TFixedSecretGroup.Name: string;
@@ -122,7 +164,7 @@ end;
 
 function TFixedSecretGroup.Kind: TNamedGroupKind;
 begin
-  Result := TNamedGroupKind.Ecdhe;
+  Result := FKind;
 end;
 
 function TFixedSecretGroup.Composition: TNamedGroupComposition;
@@ -133,7 +175,9 @@ end;
 procedure TFixedSecretGroup.GenerateKeyPair(out APriv: IKeyExchangePrivateKey;
   out APubShare: TBytes);
 begin
-  APriv := TFixedSecretKey.Create;
+  if System.Length(FShare) = 0 then
+    raise EInvalidOperationTlsLibException.Create('the group double makes no key');
+  APriv := TFixedSecretKey.Create(FCode, FReleased);
   APubShare := System.Copy(FShare);
 end;
 
@@ -147,6 +191,8 @@ end;
 procedure TFixedSecretGroup.Decapsulate(const APriv: IKeyExchangePrivateKey;
   const ACiphertext: TBytes; out ASharedSecret: ISecretBuffer);
 begin
+  if System.Length(FShared) = 0 then
+    raise EPeerInputTlsLibException.Create('the group double refuses the ciphertext');
   ASharedSecret := TSecretBuffer.From(FShared);
 end;
 
