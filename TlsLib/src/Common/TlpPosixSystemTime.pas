@@ -60,20 +60,24 @@ const
   // order and the first the kernel accepts is kept (CLOCK_BOOTTIME counts suspend, but a
   // pre-2.6.39 Linux kernel refuses it); only CLOCK_BOOTTIME and the Darwin and OpenBSD
   // CLOCK_MONOTONIC are known to count suspend
-{$IFDEF TLSLIB_SOLARIS}
-  ClockRealtime = 3;
-{$ELSE}
-  ClockRealtime = 0;
-{$ENDIF}
 {$IF DEFINED(TLSLIB_MACOS) OR DEFINED(TLSLIB_IOS)}
+  ClockRealtime = 0;
   MonotonicClocks: array [0 .. 0] of TClockChoice = ((Id: 6; Name: 'CLOCK_MONOTONIC'));
 {$ELSEIF DEFINED(TLSLIB_NETBSD) OR DEFINED(TLSLIB_OPENBSD)}
+  ClockRealtime = 0;
   MonotonicClocks: array [0 .. 0] of TClockChoice = ((Id: 3; Name: 'CLOCK_MONOTONIC'));
-{$ELSEIF DEFINED(TLSLIB_FREEBSD) OR DEFINED(TLSLIB_DRAGONFLY) OR DEFINED(TLSLIB_SOLARIS)}
+{$ELSEIF DEFINED(TLSLIB_FREEBSD) OR DEFINED(TLSLIB_DRAGONFLY)}
+  ClockRealtime = 0;
   MonotonicClocks: array [0 .. 0] of TClockChoice = ((Id: 4; Name: 'CLOCK_MONOTONIC'));
-{$ELSE}
+{$ELSEIF DEFINED(TLSLIB_SOLARIS)}
+  ClockRealtime = 3;
+  MonotonicClocks: array [0 .. 0] of TClockChoice = ((Id: 4; Name: 'CLOCK_MONOTONIC'));
+{$ELSEIF DEFINED(TLSLIB_LINUX) OR DEFINED(TLSLIB_ANDROID)}
+  ClockRealtime = 0;
   MonotonicClocks: array [0 .. 1] of TClockChoice = ((Id: 7; Name: 'CLOCK_BOOTTIME'),
     (Id: 1; Name: 'CLOCK_MONOTONIC'));
+{$ELSE}
+  {$MESSAGE ERROR 'No clock_gettime clock ids are defined for this Unix-like target.'}
 {$IFEND}
 {$IF DEFINED(TLSLIB_NETBSD) AND DEFINED(CPU64)}
   // the plain name is the 32-bit time_t entry point; a 64-bit CPU uses the current ABI
@@ -106,7 +110,9 @@ var
   LTime: timespec;
 begin
   AMs := 0;
-  Result := Assigned(FClockGetTime) and (FClockGetTime(AClockId, LTime) = 0);
+  // a negative tv_sec is a pre-1970 clock or a wrapped 32-bit time_t
+  Result := Assigned(FClockGetTime) and (FClockGetTime(AClockId, LTime) = 0) and
+    (LTime.tv_sec >= 0);
   if Result then
     AMs := Int64(LTime.tv_sec) * 1000 + Int64(LTime.tv_nsec) div 1000000;
 end;

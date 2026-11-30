@@ -77,6 +77,10 @@ begin
   FGetSystemTimeAsFileTime(LFileTime);
   AMs := ((Int64(LFileTime.dwHighDateTime) shl 32) or Int64(LFileTime.dwLowDateTime)) div
     FileTimeTicksPerMs - UnixEpochFileTimeMs;
+  // callers carry Unix time unsigned, so a pre-1970 system time is a failed reading
+  Result := AMs >= 0;
+  if not Result then
+    AMs := 0;
 end;
 
 class function TWindowsSystemTime.TryMonotonicMs(out AMs: Int64): Boolean;

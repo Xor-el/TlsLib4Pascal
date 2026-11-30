@@ -26,8 +26,8 @@ uses
 type
   /// <summary>
   /// The OS's UTC time and elapsed time, read directly from the OS: no time-zone conversion,
-  /// and elapsed time that a wall-clock step cannot move. A missing OS source raises rather
-  /// than fall back to a weaker one.
+  /// and elapsed time that a wall-clock step cannot move. A missing OS source, a failed read or
+  /// a negative reading raises rather than fall back to a weaker one.
   /// </summary>
   TSystemTimeUtilities = class sealed(TObject)
   public
@@ -50,20 +50,20 @@ type
 {$ENDIF}
 
 resourcestring
-  SNoSystemTimeSource = 'the operating system provides no %s clock source';
+  SNoSystemTimeReading = 'the operating system gave no usable %s clock reading';
 
 { TSystemTimeUtilities }
 
 class function TSystemTimeUtilities.UtcUnixMs: Int64;
 begin
   if not TPlatformSystemTime.TryUtcUnixMs(Result) then
-    raise EInvalidOperationTlsLibException.CreateResFmt(@SNoSystemTimeSource, ['UTC']);
+    raise EInvalidOperationTlsLibException.CreateResFmt(@SNoSystemTimeReading, ['UTC']);
 end;
 
 class function TSystemTimeUtilities.MonotonicMs: Int64;
 begin
   if not TPlatformSystemTime.TryMonotonicMs(Result) then
-    raise EInvalidOperationTlsLibException.CreateResFmt(@SNoSystemTimeSource, ['monotonic']);
+    raise EInvalidOperationTlsLibException.CreateResFmt(@SNoSystemTimeReading, ['monotonic']);
 end;
 
 class function TSystemTimeUtilities.MonotonicSourceName: string;
