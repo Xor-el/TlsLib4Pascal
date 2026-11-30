@@ -379,11 +379,12 @@ else
 fi
 
 # --- PQ hybrid cells (X25519MLKEM768): version-gated on openssl >= 3.5 -------------
-# These prove BOTH handshake shapes the single-key_share model produces against a real
-# peer: direct (hybrid key_share first) and HRR-induced (classical key_share first, peer
-# insists on the hybrid). They reuse cell 1's root.pem and cell 2's srv_cert/srv_key.
+# These prove the handshake shapes the client's key_shares produce against a real peer:
+# direct (hybrid leading), HRR-induced (classical leading, peer insists on the hybrid), and
+# a leading hybrid with its classical share, which no peer needs an HRR for. They reuse
+# cell 1's root.pem and cell 2's srv_cert/srv_key.
 if [ "$HYBRID_OK" -eq 1 ]; then
-  TOTAL=$((TOTAL+3))
+  TOTAL=$((TOTAL+6))
 
   # --- Cell H1: our server  <-  openssl s_client -groups X25519MLKEM768 (direct) ---
   echo "=== cell H1: our server  <-  openssl s_client (X25519MLKEM768) ==="
@@ -424,14 +425,38 @@ if [ "$HYBRID_OK" -eq 1 ]; then
   # our client key-shares X25519 first but also offers the hybrid; the hybrid-only server
   # answers with a HelloRetryRequest for X25519MLKEM768 and the retried CH completes on it
   if ci_run_bounded 120 "$DRIVER" --role client --port $PH3 --host localhost --ca "$TMP/srv_cert.pem" \
-       --groups X25519,X25519MLKEM768 --message "hello-cell-h3" --data-dir "$DATA_DIR"; then
+       --groups X25519,X25519MLKEM768 --expect-group X25519MLKEM768 --expect-hrr \
+       --message "hello-cell-h3" --data-dir "$DATA_DIR"; then
     echo "  PASS: HelloRetryRequest drove our client onto the hybrid + app-data"
   else
     echo "  FAIL: cell H3"; cat "$TMP/sh3.log"; FAILURES=$((FAILURES+1))
   fi
   reap_cell
+
+  # --- Cells H4-H6: our hybrid-led client, which also key-shares X25519 -----------------
+  # H4: an X25519-only peer; H5: a peer on its default groups, which takes the hybrid;
+  # H6: a peer enforcing its own order, X25519 first in one preference tuple, which takes the
+  # X25519 share. None of them needs a HelloRetryRequest.
+  for CELL in "H4 14610 X25519 X25519" "H5 14611 default X25519MLKEM768" \
+              "H6 14612 X25519:X25519MLKEM768 X25519 -serverpref"; do
+    read -r NAME PORT PEER_GROUPS EXPECTED PREF <<< "$CELL"
+    echo "=== cell $NAME: our client  ->  openssl s_server (groups: $PEER_GROUPS) ==="
+    GROUP_ARGS=()
+    [ "$PEER_GROUPS" = default ] || GROUP_ARGS=(-groups "$PEER_GROUPS" $PREF)
+    ossl_server -cert "$TMP/srv_cert.pem" -key "$TMP/srv_key.pem" -tls1_3 \
+      ${GROUP_ARGS[@]+"${GROUP_ARGS[@]}"} -accept $PORT -rev -naccept 1 > "$TMP/s$NAME.log" 2>&1 &
+    for _ in $(seq 1 100); do grep -q 'ACCEPT' "$TMP/s$NAME.log" && break; sleep 0.1; done
+    if ci_run_bounded 120 "$DRIVER" --role client --port $PORT --host localhost --ca "$TMP/srv_cert.pem" \
+         --groups X25519MLKEM768,X25519 --expect-group "$EXPECTED" --expect-no-hrr \
+         --message "hello-cell-$NAME" --data-dir "$DATA_DIR"; then
+      echo "  PASS: negotiated $EXPECTED with no HelloRetryRequest + app-data"
+    else
+      echo "  FAIL: cell $NAME"; cat "$TMP/s$NAME.log"; FAILURES=$((FAILURES+1))
+    fi
+    reap_cell
+  done
 else
-  echo "=== cells H1-H3 (X25519MLKEM768): SKIPPED (openssl < 3.5, 3 cells) ==="
+  echo "=== cells H1-H6 (X25519MLKEM768): SKIPPED (openssl < 3.5, 6 cells) ==="
 fi
 
 # --- PQ hybrid cells (SecP256r1MLKEM768, RFC 10024): the P-256 twin of H1-H3 -------

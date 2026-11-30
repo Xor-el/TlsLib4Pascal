@@ -58,6 +58,12 @@ type
     /// <summary>The read after the handshake must end with local alert ExpectReadAlert.</summary>
     ExpectRead: Boolean;
     ExpectReadAlert: Int32;
+    /// <summary>The named group the handshake must negotiate; 0 leaves it unchecked.</summary>
+    ExpectGroup: UInt16;
+    /// <summary>The handshake must have answered a HelloRetryRequest.</summary>
+    ExpectHrr: Boolean;
+    /// <summary>The handshake must have completed without a HelloRetryRequest.</summary>
+    ExpectNoHrr: Boolean;
   end;
 
   /// <summary>
@@ -364,6 +370,20 @@ begin
     Exit(1);
   end;
   Writeln('ech-status: ', EchStatusName(LEngine.ConnectionInfo.EchStatus));
+  if (AExchange.ExpectGroup <> 0) and
+    (LEngine.ConnectionInfo.NamedGroup <> AExchange.ExpectGroup) then
+  begin
+    Writeln(ErrOutput, 'expected named group ', AExchange.ExpectGroup, ', negotiated ',
+      LEngine.ConnectionInfo.NamedGroup);
+    Exit(1);
+  end;
+  if (AExchange.ExpectHrr and not LEngine.ConnectionInfo.HelloRetryRequest) or
+    (AExchange.ExpectNoHrr and LEngine.ConnectionInfo.HelloRetryRequest) then
+  begin
+    Writeln(ErrOutput, 'unexpected HelloRetryRequest outcome: ',
+      BoolToStr(LEngine.ConnectionInfo.HelloRetryRequest, True));
+    Exit(1);
+  end;
   Writeln('handshake complete; sending');
 
   // a trailing newline lets a line-oriented openssl peer (s_server -rev) flush
@@ -492,6 +512,12 @@ begin
     LExchange.ExpectRejectAlert := StrToIntDef(ArgValue('--expect-reject', '0'), 0);
     LExchange.ExpectRead := HasArg('--expect-read-alert');
     LExchange.ExpectReadAlert := StrToIntDef(ArgValue('--expect-read-alert', '0'), 0);
+    // --expect-group <name>, --expect-hrr and --expect-no-hrr pin how the key exchange went
+    if HasArg('--expect-group') and not TNamedGroupCatalog.TryCode(
+      ArgValue('--expect-group', ''), LExchange.ExpectGroup) then
+      raise Exception.Create('unknown --expect-group name');
+    LExchange.ExpectHrr := HasArg('--expect-hrr');
+    LExchange.ExpectNoHrr := HasArg('--expect-no-hrr');
     if LRole = 'client' then
       // --resume-count on a client means it makes ResumeCount+1 connections over one
       // shared cache, resuming a prior session on the later ones
