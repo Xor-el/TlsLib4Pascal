@@ -1,0 +1,22 @@
+TlsLib.Tests/src/NamedGroupTests.pas
+  s_671f8b9dad349d::t_d283c7f69a9582 575-582
+TlsLib.Tests/src/NativeCryptoProviderTests.pas
+  s_671f8b9dad349d::t_bf74cc96b66ccc 1367
+  s_671f8b9dad349d::t_e908fe61bf940d 1399-1406
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2e7be5ffc1bd0a7beb5aada6a8902a2c0a95d4ed",
+  "prompts": {},
+  "sessions": {
+    "s_671f8b9dad349d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fcc04a41-f7ad-455d-b9fc-e10bfbd28142",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Ugochukwu Mmaduekwe <ugo4brain@gmail.com>"
+    }
+  }
+}
