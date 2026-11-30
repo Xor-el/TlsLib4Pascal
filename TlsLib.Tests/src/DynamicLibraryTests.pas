@@ -77,6 +77,7 @@ var
 begin
   LHandle := TDynamicLibrary.Open(KnownLibrary);
   try
+    CheckTrue(LHandle <> 0, 'the known library opens');
     CheckTrue(TDynamicLibrary.Resolve(LHandle, MissingSymbol) = nil,
       'a symbol the library does not export is nil');
   finally
