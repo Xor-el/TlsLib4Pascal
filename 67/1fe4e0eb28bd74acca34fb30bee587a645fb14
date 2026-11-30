@@ -1,0 +1,76 @@
+TlsLib/src/Handshake/TlpTls13ClientStateMachine.pas
+  s_f2c9bd75607afc::t_93c522f0b32124 640-649
+  s_f2c9bd75607afc::t_4980f2d03b7f4b 975
+  s_f2c9bd75607afc::t_11b663f67660bf 237
+  s_f2c9bd75607afc::t_289f5c6b27fe96 977
+  s_f2c9bd75607afc::t_01d2fd45a0f458 997
+  s_f2c9bd75607afc::t_af8dc1af16b349 1390-1391
+  s_f2c9bd75607afc::t_d20f7e9ef62764 1336,1340
+  s_f2c9bd75607afc::t_5d90384de9085c 1202
+  s_f2c9bd75607afc::t_c95043a6c7a17d 1621-1622
+  s_f2c9bd75607afc::t_f0484b04684906 227-232,238-239
+  s_f2c9bd75607afc::t_ab2fd41d480f85 1326-1331,1335,1337,1339
+  s_f2c9bd75607afc::t_cb7faaad9431f5 961-963,966-969,971-974,976,992-995,998-1004,1006-1018
+  s_f2c9bd75607afc::t_f479ca4ae565c1 1005
+  s_f2c9bd75607afc::t_8ddfcc6db74bfa 1631
+  s_f2c9bd75607afc::t_491686e6de25ab 1633-1634
+  s_f2c9bd75607afc::t_1f0683dfe7d9b9 666,668
+  s_f2c9bd75607afc::t_46c8f68da702ef 601
+  s_f2c9bd75607afc::t_331704796da2d2 1632
+  s_f2c9bd75607afc::t_90480b31c5f938 1642-1643
+  s_f2c9bd75607afc::t_b4c418bbf83fb7 1556
+  s_f2c9bd75607afc::t_c606186b9422a0 1641,1644-1646
+  s_f2c9bd75607afc::t_a106839beb06ee 970
+  s_f2c9bd75607afc::t_42922c5b8d442d 249,251
+  s_f2c9bd75607afc::t_99b8bc2eead1f4 984
+  s_f2c9bd75607afc::t_07fb936a24b03e 996
+TlsLib.Tests/src/HelloRetryRequestTests.pas
+  s_f2c9bd75607afc::t_59c48fe9662604 1445,1452
+  s_f2c9bd75607afc::t_c796d83b6d88ca 1365-1366,1368-1369,1371,1373-1375,1377-1391,1400
+  s_f2c9bd75607afc::t_e7bd398b188e7a 101
+  s_f2c9bd75607afc::t_a01ad2afa49d84 118-120
+  s_f2c9bd75607afc::t_8e4555c80f39a7 102-109,111-117
+  s_f2c9bd75607afc::t_d947d93bd217af 57-60,62-63
+  s_f2c9bd75607afc::t_1bb8f2c2ccd79c 110
+  s_f2c9bd75607afc::t_4312521dab766f 1128-1364,1367,1370,1372,1376,1392-1399,1401-1444,1446-1451,1453-1514
+  s_f2c9bd75607afc::t_112eaa385d13a2 156-175
+TlsLib.Tests/src/Tls13LoopbackTests.pas
+  s_f2c9bd75607afc::t_f85bdb3b19cf67 1814-1846
+  s_f2c9bd75607afc::t_1e4078eafa1e5a 142-143
+  s_f2c9bd75607afc::t_05ead3c5503246 1375
+  s_f2c9bd75607afc::t_b2948bfe56f548 1746
+  s_f2c9bd75607afc::t_a8ee07ae2da1e2 180
+  s_f2c9bd75607afc::t_087e6e01d606e8 1387-1388
+TlsLib.Tests/src/MockNamedGroups.pas
+  s_f2c9bd75607afc::t_55e429004a6df6 33-34,36-38,41,46-47,52-54,56-58,140-141
+  s_f2c9bd75607afc::t_82a9c90a5af711 107-120
+  s_f2c9bd75607afc::t_13467d995df1f4 138-139,142-150,155,165
+  s_f2c9bd75607afc::t_63eaeac23d5b02 176
+  s_f2c9bd75607afc::t_1dcb45ca229dd2 22
+  s_f2c9bd75607afc::t_e53d36dd53620f 40
+TlsLib.Tests/src/Tls13HandshakeEngineTests.pas
+  s_f2c9bd75607afc::t_6a05fd7a91f46e 196-201
+  s_f2c9bd75607afc::t_be8331a9083a42 1424
+  s_f2c9bd75607afc::t_24c4299ab8fff2 1344-1422,1425-1435,1443-1476
+  s_f2c9bd75607afc::t_c60a3885c01d5e 1423
+  s_f2c9bd75607afc::t_7e42727433eb9b 43-44,46
+  s_f2c9bd75607afc::t_a904d433bd48bf 45
+  s_f2c9bd75607afc::t_8ec3bd1376b483 1436-1439
+  s_f2c9bd75607afc::t_2abba7a5a39335 1440-1442
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "671fe4e0eb28bd74acca34fb30bee587a645fb14",
+  "prompts": {},
+  "sessions": {
+    "s_f2c9bd75607afc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "93bd4649-2a9e-4694-931c-623400c4649b",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Ugochukwu Mmaduekwe <ugo4brain@gmail.com>"
+    }
+  }
+}
