@@ -250,10 +250,10 @@ LConfig := TTlsPresets.Hardened(Crypto, Pkix).Client
 ```
 
 A note on interop: a client that leads with a hybrid (Hardened, Strict) also sends a share for the
-first classical group it offers, so a classical-only server needs no HelloRetryRequest. A
-Compatible-preset client leads with X25519 and sends that share alone, so a server that insists on the
-hybrid answers with one HelloRetryRequest, which is normal and automatic. X25519MLKEM768 is
-interop-verified against OpenSSL 3.5+ and BoringSSL.
+first classical group it offers, so a server that accepts that classical group needs no
+HelloRetryRequest. A Compatible-preset client leads with X25519 and sends that share alone, so a
+server that insists on the hybrid answers with one HelloRetryRequest, which is normal and automatic.
+X25519MLKEM768 is interop-verified against OpenSSL 3.5+ and BoringSSL.
 
 ## Trust a private CA, the OS store, or a pinned key
 

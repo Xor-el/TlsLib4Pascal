@@ -167,11 +167,12 @@ The correctness/security story is enforced continuously, not once:
 
 These are intentional and documented — flagging them up front so they aren't mistaken for defects:
 
-- **At most two `key_share` entries.** A client whose leading group is post-quantum (hybrid or KEM)
-  also sends one share for the first classical group it offers, with its own independently generated
-  key, at the cost of one more key generation. So a TLS 1.3 client has at most one share of each kind.
-  A classical leading group sends that one share alone: no post-quantum share is added behind it. Any
-  other group needs a HelloRetryRequest.
+- **At most two real `key_share` entries** (plus a GREASE entry when GREASE is on). A client whose
+  leading group is post-quantum (hybrid or KEM) also sends one share for the first classical group it
+  offers, with its own independently generated key, at the cost of one more key generation. So a
+  TLS 1.3 client has at most one share of each kind. A classical leading group sends that one share
+  alone, unless a cached hint names a post-quantum group (see below). Any other group needs a
+  HelloRetryRequest.
 - **A server may take the classical share.** A server that picks among the shares it was sent, and
   ranks the classical group above the hybrid, negotiates the classical group without a retry. That
   loses post-quantum protection against recording for later decryption. To require it, offer no
