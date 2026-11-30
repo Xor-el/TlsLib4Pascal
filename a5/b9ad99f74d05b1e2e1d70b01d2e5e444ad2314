@@ -1,0 +1,22 @@
+docs/security-model.md
+  s_f2c9bd75607afc::t_59a6a0d91ac5d5 176
+  s_f2c9bd75607afc::t_520496076d325e 170-175,177-182
+docs/cookbook.md
+  s_f2c9bd75607afc::t_295cecacf90acb 252-256
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a5b9ad99f74d05b1e2e1d70b01d2e5e444ad2314",
+  "prompts": {},
+  "sessions": {
+    "s_f2c9bd75607afc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "93bd4649-2a9e-4694-931c-623400c4649b",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Ugochukwu Mmaduekwe <ugo4brain@gmail.com>"
+    }
+  }
+}
