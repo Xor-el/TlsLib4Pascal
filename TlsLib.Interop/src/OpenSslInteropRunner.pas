@@ -84,7 +84,7 @@ type
     /// <summary>Maps soft/hard/off to the revocation posture (soft when unrecognised).</summary>
     class function ParsePosture(const ASpec: string): TRevocationPosture; static;
     /// <summary>Maps a comma-separated list of group names (e.g. "X25519,X25519MLKEM768")
-    /// to their IANA codepoints; the first is the most-preferred / key_share group.</summary>
+    /// to their IANA codepoints; the first is the most-preferred and leads the key_share.</summary>
     class function ParseGroups(const ASpec: string): TArray<UInt16>; static;
     /// <summary>The connection's Encrypted Client Hello outcome as a stable lowercase token
     /// ("accepted", "rejected", ...) the matrix asserts on.</summary>
@@ -494,8 +494,9 @@ begin
       LEchB64 := Trim(StringReplace(LEchB64, #10, '', [rfReplaceAll]));
       LEchConfigList := TInteropUtils.DecodeBase64(LEchB64);
     end;
-    // --groups names the offered named groups (comma-separated, most-preferred first); the
-    // first is the key_share group, so "X25519,X25519MLKEM768" forces an HRR onto the hybrid
+    // --groups names the offered named groups (comma-separated, most-preferred first); the first
+    // leads the key_share (a post-quantum first group also key-shares the first classical one), so
+    // "X25519,X25519MLKEM768" forces an HRR onto the hybrid
     LOfferedGroups := ParseGroups(ArgValue('--groups', ''));
     // client revocation flags: offer status_request, pin a posture, and (--expect-reject N)
     // assert the handshake aborts with alert N instead of completing
@@ -518,6 +519,12 @@ begin
       raise Exception.Create('unknown --expect-group name');
     LExchange.ExpectHrr := HasArg('--expect-hrr');
     LExchange.ExpectNoHrr := HasArg('--expect-no-hrr');
+    // refused where they would go unchecked or contradict, so a cell cannot pass vacuously
+    if (HasArg('--expect-group') or LExchange.ExpectHrr or LExchange.ExpectNoHrr) and
+      ((LRole <> 'client') or LExchange.ExpectReject) then
+      raise Exception.Create('the --expect-group and --expect-hrr flags need a completing client');
+    if LExchange.ExpectHrr and LExchange.ExpectNoHrr then
+      raise Exception.Create('--expect-hrr and --expect-no-hrr exclude each other');
     if LRole = 'client' then
       // --resume-count on a client means it makes ResumeCount+1 connections over one
       // shared cache, resuming a prior session on the later ones

@@ -409,7 +409,8 @@ if [ "$HYBRID_OK" -eq 1 ]; then
   for _ in $(seq 1 100); do grep -q 'ACCEPT' "$TMP/sh2.log" && break; sleep 0.1; done
   # our client offers only the hybrid, so it key-shares it directly (no HRR)
   if ci_run_bounded 120 "$DRIVER" --role client --port $PH2 --host localhost --ca "$TMP/srv_cert.pem" \
-       --groups X25519MLKEM768 --message "hello-cell-h2" --data-dir "$DATA_DIR"; then
+       --groups X25519MLKEM768 --expect-group X25519MLKEM768 --expect-no-hrr \
+       --message "hello-cell-h2" --data-dir "$DATA_DIR"; then
     echo "  PASS: our client key-shared the hybrid directly (no HRR) + app-data"
   else
     echo "  FAIL: cell H2"; cat "$TMP/sh2.log"; FAILURES=$((FAILURES+1))
@@ -485,7 +486,8 @@ if [ "$PHYBRID_OK" -eq 1 ]; then
     -groups SecP256r1MLKEM768 -accept $PP2 -rev -naccept 1 > "$TMP/sp2.log" 2>&1 &
   for _ in $(seq 1 100); do grep -q 'ACCEPT' "$TMP/sp2.log" && break; sleep 0.1; done
   if ci_run_bounded 120 "$DRIVER" --role client --port $PP2 --host localhost --ca "$TMP/srv_cert.pem" \
-       --groups SecP256r1MLKEM768 --message "hello-cell-p2" --data-dir "$DATA_DIR"; then
+       --groups SecP256r1MLKEM768 --expect-group SecP256r1MLKEM768 --expect-no-hrr \
+       --message "hello-cell-p2" --data-dir "$DATA_DIR"; then
     echo "  PASS: our client key-shared the P-256 hybrid directly (no HRR) + app-data"
   else
     echo "  FAIL: cell P2"; cat "$TMP/sp2.log"; FAILURES=$((FAILURES+1))
@@ -499,7 +501,8 @@ if [ "$PHYBRID_OK" -eq 1 ]; then
     -groups SecP256r1MLKEM768 -accept $PP3 -rev -naccept 1 > "$TMP/sp3.log" 2>&1 &
   for _ in $(seq 1 100); do grep -q 'ACCEPT' "$TMP/sp3.log" && break; sleep 0.1; done
   if ci_run_bounded 120 "$DRIVER" --role client --port $PP3 --host localhost --ca "$TMP/srv_cert.pem" \
-       --groups X25519,SecP256r1MLKEM768 --message "hello-cell-p3" --data-dir "$DATA_DIR"; then
+       --groups X25519,SecP256r1MLKEM768 --expect-group SecP256r1MLKEM768 --expect-hrr \
+       --message "hello-cell-p3" --data-dir "$DATA_DIR"; then
     echo "  PASS: HelloRetryRequest drove our client onto the P-256 hybrid + app-data"
   else
     echo "  FAIL: cell P3"; cat "$TMP/sp3.log"; FAILURES=$((FAILURES+1))
