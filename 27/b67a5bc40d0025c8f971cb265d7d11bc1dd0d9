@@ -1,0 +1,27 @@
+.github/workflows/ci/interop/run-openssl-matrix.sh
+  s_f2c9bd75607afc::t_9312b635e743b8 489-490
+  s_f2c9bd75607afc::t_6270589eaa8f45 504-505
+  s_f2c9bd75607afc::t_ab3f206fdcdcf3 412-413
+.github/workflows/ci/interop/bogo-shim-config.json
+  s_f2c9bd75607afc::t_769474781872e7 167
+TlsLib.Interop/src/OpenSslInteropRunner.pas
+  s_f2c9bd75607afc::t_bb68a1d888210d 87
+  s_f2c9bd75607afc::t_09bd827202f7ce 522-527
+  s_f2c9bd75607afc::t_8f00e63ee04cda 497-499
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "27b67a5bc40d0025c8f971cb265d7d11bc1dd0d9",
+  "prompts": {},
+  "sessions": {
+    "s_f2c9bd75607afc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "93bd4649-2a9e-4694-931c-623400c4649b",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
