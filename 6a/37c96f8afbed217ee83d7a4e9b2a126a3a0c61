@@ -1,0 +1,27 @@
+TlsLib.Interop/src/OpenSslInteropRunner.pas
+  s_f2c9bd75607afc::t_3a60a9387ed61c 515-520
+  s_f2c9bd75607afc::t_f702a92ad97f87 373-386
+  s_f2c9bd75607afc::t_93065ca3bab713 61-66
+.github/workflows/ci/interop/bogo-shim-config.json
+  s_f2c9bd75607afc::t_8d0a1b9164027f 167-169
+.github/workflows/ci/interop/run-openssl-matrix.sh
+  s_f2c9bd75607afc::t_9cfc7110b02d80 382-385,387
+  s_f2c9bd75607afc::t_49521c31fc85bc 438-439,441-442,445
+  s_f2c9bd75607afc::t_87f8973caf91ee 428-429,435-437,440,443-444,446-457,459
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6a37c96f8afbed217ee83d7a4e9b2a126a3a0c61",
+  "prompts": {},
+  "sessions": {
+    "s_f2c9bd75607afc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "93bd4649-2a9e-4694-931c-623400c4649b",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Ugochukwu Mmaduekwe <ugo4brain@gmail.com>"
+    }
+  }
+}
