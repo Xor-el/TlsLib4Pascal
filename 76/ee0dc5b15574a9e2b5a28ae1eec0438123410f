@@ -1,0 +1,65 @@
+TlsLib.Tests/src/HelloRetryRequestTests.pas
+  s_f2c9bd75607afc::t_a21dc363bc96e9 1203
+  s_f2c9bd75607afc::t_df149312d6dd43 1265,1396
+  s_f2c9bd75607afc::t_089d38b03a905a 1215-1216,1218,1222,1224-1226,1228-1239
+  s_f2c9bd75607afc::t_3e79515b49b907 1512-1531,1533-1536,1541-1550
+  s_f2c9bd75607afc::t_9efb6c50f20323 1247-1248
+  s_f2c9bd75607afc::t_82c3c01799b4a0 1135-1137
+  s_f2c9bd75607afc::t_196dd4f34f6b36 1503
+  s_f2c9bd75607afc::t_a28a509cc29630 1163-1164,1166
+  s_f2c9bd75607afc::t_6f84e4720cb693 1488
+  s_f2c9bd75607afc::t_9cb37760905319 1256,1291
+  s_f2c9bd75607afc::t_1ef5d9a873b44e 1327-1328
+  s_f2c9bd75607afc::t_fa2d5b41db9e14 58
+  s_f2c9bd75607afc::t_c72ccde0afe5b9 1157-1162,1165
+  s_f2c9bd75607afc::t_ad7b9d4dcb2a15 1378
+  s_f2c9bd75607afc::t_0dc0f3ebfe235e 1303-1304
+  s_f2c9bd75607afc::t_0e5d6290e613dd 116-122
+  s_f2c9bd75607afc::t_0b54fb8314186d 1315-1316
+  s_f2c9bd75607afc::t_2abd4d0b6f1e0a 1341-1342
+  s_f2c9bd75607afc::t_3d7b978c802512 1472
+  s_f2c9bd75607afc::t_23fe6f535c77de 181-182
+  s_f2c9bd75607afc::t_a4ec75f501b2a6 102-105
+  s_f2c9bd75607afc::t_7acf564f8c0c50 1532,1537-1540
+  s_f2c9bd75607afc::t_7f4f80e8920b70 1280-1281
+  s_f2c9bd75607afc::t_471a3f9480a8c7 1435-1436
+  s_f2c9bd75607afc::t_376cf059d8cd78 1551
+TlsLib/src/Handshake/TlpTls13ClientStateMachine.pas
+  s_f2c9bd75607afc::t_e924853e429173 478-480
+  s_f2c9bd75607afc::t_6b108c62aa6579 1022
+  s_f2c9bd75607afc::t_c5a8000d94e1ac 1342-1343
+  s_f2c9bd75607afc::t_36caa788eff5cd 965
+  s_f2c9bd75607afc::t_92287c07c00aff 1345
+  s_f2c9bd75607afc::t_a078c32abcb728 1646
+  s_f2c9bd75607afc::t_123cda5e88d59a 1207
+  s_f2c9bd75607afc::t_fda3553aa72c8b 995-997,1002,1010,1015-1016,1019-1021
+TlsLib.Tests/src/MockNamedGroups.pas
+  s_f2c9bd75607afc::t_c4a5ef9d67b97b 178-179
+  s_f2c9bd75607afc::t_942a5f69ace03d 48-49
+  s_f2c9bd75607afc::t_9573d07561c938 194-195
+  s_f2c9bd75607afc::t_887d16cfb5bf13 23
+TlsLib.Tests/src/Tls13HandshakeEngineTests.pas
+  s_f2c9bd75607afc::t_c1e8c627cc5835 1388-1390
+  s_f2c9bd75607afc::t_e6f07f7b123011 1461-1462
+TlsLib.Tests/src/SupportHandshakeDecoder.pas
+  s_f2c9bd75607afc::t_81563cfc857a34 177-210
+  s_f2c9bd75607afc::t_0c1f537b4a5c58 24-28
+  s_f2c9bd75607afc::t_7b070b684a2cf4 53-56
+  s_f2c9bd75607afc::t_4190e14bebfc12 211
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "76ee0dc5b15574a9e2b5a28ae1eec0438123410f",
+  "prompts": {},
+  "sessions": {
+    "s_f2c9bd75607afc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "93bd4649-2a9e-4694-931c-623400c4649b",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
