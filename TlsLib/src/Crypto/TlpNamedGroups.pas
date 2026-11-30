@@ -141,16 +141,9 @@ type
   // which of a hybrid's two legs is written first on the wire (RFC 10024 fixes it per group)
   THybridLegOrder = (KemFirst, ClassicalFirst);
 
-  IHybridKeyExchangeKey = interface(IInterface)
-    ['{9D4C1E7A-6F35-4B82-A1D0-3E8B2C5F70A9}']
-    function Classical: IKeyExchangePrivateKey;
-    function Kem: IKeyExchangePrivateKey;
-  end;
-
   // a hybrid private key holding its classical and KEM leg handles; not exportable (it has no
   // single raw scalar). Its Usage follows the classical leg (both legs are minted together).
-  THybridPrivateKey = class(TInterfacedObject, IKeyExchangePrivateKey,
-    IHybridKeyExchangeKey)
+  THybridPrivateKey = class sealed(TInterfacedObject, IKeyExchangePrivateKey)
   strict private
   var
     FClassical: IKeyExchangePrivateKey;
@@ -159,8 +152,8 @@ type
     constructor Create(const AClassical, AKem: IKeyExchangePrivateKey);
     function Usage: TKeyAgreementUsage;
     function ExportRaw: ISecretBuffer;
-    function Classical: IKeyExchangePrivateKey;
-    function Kem: IKeyExchangePrivateKey;
+    property Classical: IKeyExchangePrivateKey read FClassical;
+    property Kem: IKeyExchangePrivateKey read FKem;
   end;
 
   // combinator over a classical (DH-as-KEM) leg and a KEM leg (RFC 10024 PQ/T hybrid). The wire
@@ -462,16 +455,6 @@ begin
   raise ENotSupportedTlsLibException.CreateRes(@SHybridKeyNotExportable);
 end;
 
-function THybridPrivateKey.Classical: IKeyExchangePrivateKey;
-begin
-  Result := FClassical;
-end;
-
-function THybridPrivateKey.Kem: IKeyExchangePrivateKey;
-begin
-  Result := FKem;
-end;
-
 { THybridGroup continued }
 
 procedure THybridGroup.GenerateKeyPair(out APriv: IKeyExchangePrivateKey;
@@ -506,15 +489,16 @@ end;
 procedure THybridGroup.Decapsulate(const APriv: IKeyExchangePrivateKey;
   const ACiphertext: TBytes; out ASharedSecret: ISecretBuffer);
 var
-  LHybrid: IHybridKeyExchangeKey;
+  LHybrid: THybridPrivateKey;
   LCCt, LKCt: TBytes;
   LCSs, LKSs: ISecretBuffer;
 begin
   // reject a short/long ciphertext before the fixed-offset slices reach the backend
   if System.Length(ACiphertext) <> FClassicalShareBytes + FKemCiphertextBytes then
     raise EPeerInputTlsLibException.CreateResFmt(@SInvalidPeerShare, [Name]);
-  if not Supports(APriv, IHybridKeyExchangeKey, LHybrid) then
+  if not (APriv is THybridPrivateKey) then
     raise EArgumentTlsLibException.CreateRes(@SForeignHybridKey);
+  LHybrid := APriv as THybridPrivateKey;
   Split(ACiphertext, FClassicalShareBytes, FKemCiphertextBytes, LCCt, LKCt);
   FClassical.Decapsulate(LHybrid.Classical, LCCt, LCSs);
   FKem.Decapsulate(LHybrid.Kem, LKCt, LKSs);

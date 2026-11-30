@@ -73,6 +73,7 @@ uses
   MockCryptoProvider,
   MockRandom,
   MockSystemCrypto,
+  MockNamedGroups,
   TlsLibTestBase,
   TlsLibHandshakeTestBase;
 
@@ -328,6 +329,11 @@ type
     // the report confirms the class: a host class listing the marker is not System
     procedure TestHostVerifierListingMarkerIsNotReportedSystem;
     procedure TestHostKeyListingMarkerIsNotReportedSystem;
+    procedure TestNilKeyIsNotReportedSystem;
+    // neither another class's key nor nil reaches CNG, a signer or the composed facet's own keys
+    procedure TestKeyExchangePrimitivesRefuseAKeyFromAnotherClass;
+    procedure TestSigningRefusesAKeyNoFacetMinted;
+    procedure TestSigningDoesNotOwnAKeyNoFacetMinted;
     // the platform's own key is System, whole or narrowed
     procedure TestNativeKeyBackendIsSystem;
     procedure TestNarrowedNativeKeyBackendIsSystem;
@@ -1336,6 +1342,119 @@ begin
   CheckTrue(Supports(LKey, ISystemSigningKey), 'the host key lists the marker');
   CheckTrue(LReport.SigningKeyBackend(LKey).Backend = TCryptoBackend.Portable,
     'the marker alone does not make a key System');
+end;
+
+procedure TTestWindowsNativeCryptoProvider.TestNilKeyIsNotReportedSystem;
+var
+  LReport: ICryptoBackendReport;
+begin
+  CheckTrue(Supports(Crypto, ICryptoBackendReport, LReport), 'the overlay reports its backends');
+  CheckTrue(LReport.SigningKeyBackend(nil).Backend = TCryptoBackend.Portable,
+    'no key is not System');
+end;
+
+procedure TTestWindowsNativeCryptoProvider.TestKeyExchangePrimitivesRefuseAKeyFromAnotherClass;
+const
+  Algorithms: array [0 .. 1] of TKeyAgreementAlgorithm = (TKeyAgreementAlgorithm.X25519,
+    TKeyAgreementAlgorithm.SECP256R1);
+var
+  LForeign: IKeyExchangePrivateKey;
+  LAgreement: IKeyAgreement;
+  LKem: IKem;
+  LPrivate: IKeyExchangePrivateKey;
+  LPublic, LCiphertext: TBytes;
+  LShared: ISecretBuffer;
+  LReport: ICryptoBackendReport;
+  LI: Int32;
+
+  procedure CheckAgreeRefused(const AKey: IKeyExchangePrivateKey; const AName: string);
+  var
+    LRaised: Boolean;
+  begin
+    LRaised := False;
+    try
+      LAgreement.Agree(AKey, LPublic);
+    except
+      on E: EArgumentTlsLibException do
+        LRaised := E.ClassType = EArgumentTlsLibException;
+    end;
+    CheckTrue(LRaised, Format('agreement %d refuses %s', [LI, AName]));
+  end;
+
+  procedure CheckDecapsulateRefused(const AKey: IKeyExchangePrivateKey; const AName: string);
+  var
+    LRaised: Boolean;
+  begin
+    LRaised := False;
+    try
+      LKem.Decapsulate(AKey, LCiphertext, LShared);
+    except
+      on E: EArgumentTlsLibException do
+        LRaised := E.ClassType = EArgumentTlsLibException;
+    end;
+    CheckTrue(LRaised, 'the KEM refuses ' + AName);
+  end;
+
+begin
+  // otherwise the portable guard would answer for the CNG one
+  CheckTrue(Supports(Crypto, ICryptoBackendReport, LReport), 'the overlay reports its backends');
+  for LI := Low(Algorithms) to High(Algorithms) do
+    if LReport.KeyAgreementBackend(Algorithms[LI]).Backend <> TCryptoBackend.System then
+    begin
+      SkipTest('the platform serves this key agreement from no native module');
+      Exit;
+    end;
+  LForeign := TFixedSecretKey.Create;
+  for LI := Low(Algorithms) to High(Algorithms) do
+  begin
+    LAgreement := Crypto.Primitives.CreateKeyAgreement(Algorithms[LI]);
+    LAgreement.GenerateKeyPair(LPrivate, LPublic);
+    CheckAgreeRefused(LForeign, 'a key of another class');
+    CheckAgreeRefused(nil, 'nil');
+  end;
+  // portable where the host's CNG has no ML-KEM
+  LKem := Crypto.Primitives.CreateKem(TKemAlgorithm.ML_KEM_768);
+  LKem.GenerateKeyPair(LPrivate, LPublic);
+  LKem.Encapsulate(LPublic, LCiphertext, LShared);
+  CheckDecapsulateRefused(LForeign, 'a key of another class');
+  CheckDecapsulateRefused(nil, 'nil');
+end;
+
+procedure TTestWindowsNativeCryptoProvider.TestSigningRefusesAKeyNoFacetMinted;
+const
+  Scheme = TSignatureScheme.ECDSA_SECP256R1_SHA256;
+var
+  LForeign: ISigningKey;
+
+  procedure CheckRefused(const AKey: ISigningKey; const AName: string);
+  var
+    LRaised: Boolean;
+  begin
+    LRaised := False;
+    try
+      Crypto.Signing.CreateSignatureSigner(Scheme, AKey);
+    except
+      on E: EArgumentTlsLibException do
+        LRaised := E.ClassType = EArgumentTlsLibException;
+    end;
+    CheckTrue(LRaised, 'no signer for ' + AName);
+  end;
+
+begin
+  LForeign := TFakeSigningKey.Create(TArray<TSignatureScheme>.Create(Scheme));
+  CheckTrue(TArrayUtilities.Contains<TSignatureScheme>(LForeign.CapableSchemes, Scheme),
+    'the fake key lists the scheme, so the scheme refusal is not what answers');
+  CheckRefused(LForeign, 'a key of another class');
+  CheckRefused(nil, 'nil');
+end;
+
+procedure TTestWindowsNativeCryptoProvider.TestSigningDoesNotOwnAKeyNoFacetMinted;
+var
+  LForeign: ISigningKey;
+begin
+  LForeign := TFakeSigningKey.Create(nil);
+  CheckFalse(Crypto.Signing.OwnsKey(LForeign), 'a key of another class');
+  CheckFalse(Crypto.Signing.OwnsKey(nil), 'no key');
 end;
 
 procedure TTestWindowsNativeCryptoProvider.TestNativeKeyBackendIsSystem;

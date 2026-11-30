@@ -361,19 +361,10 @@ type
       AMaskOff, AMaskLen: Int32);
   end;
 
-  // The provider-internal face of a minted key-exchange key: the parsed backend parameter (the EC,
-  // X25519, or ML-KEM key), so an agreement reuses the one parse done at mint. Kept off
-  // IKeyExchangePrivateKey so a foreign key handed to Agree/Decapsulate is rejected, not misused.
-  IProviderKeyExchangeKey = interface(IInterface)
-    ['{2F5A9C3D-8B14-4E6A-9F02-7C1D5B8E3A46}']
-    function KeyParameter: IAsymmetricKeyParameter;
-  end;
-
   // One key-exchange key class for all three default-backend primitives: it carries the fixed
-  // Usage, the raw scalar (for ExportRaw), and the parsed parameter (EC / X25519 / ML-KEM key).
-  // A KEM key is not exportable.
-  TKeyExchangePrivateKey = class(TInterfacedObject, IKeyExchangePrivateKey,
-    IProviderKeyExchangeKey)
+  // Usage, the raw scalar (for ExportRaw), and the parsed parameter (EC / X25519 / ML-KEM key),
+  // so an agreement reuses the one parse done at mint. A KEM key is not exportable.
+  TKeyExchangePrivateKey = class sealed(TInterfacedObject, IKeyExchangePrivateKey)
   strict private
   var
     FUsage: TKeyAgreementUsage;
@@ -386,7 +377,7 @@ type
     destructor Destroy; override;
     function Usage: TKeyAgreementUsage;
     function ExportRaw: ISecretBuffer;
-    function KeyParameter: IAsymmetricKeyParameter;
+    property KeyParameter: IAsymmetricKeyParameter read FKeyParameter;
   end;
 
   // X25519 key agreement wrapped as a group's IKeyAgreement.
@@ -488,15 +479,9 @@ type
     function GetPassword: TArray<Char>;
   end;
 
-  // The provider-internal face of an imported signing key: it hands back the parsed key
-  // parameter, parsed and validated once at import and reused for every sign. Kept off
-  // ISigningKey so no key handle appears on the public surface.
-  IProviderSigningKey = interface(IInterface)
-    ['{6A7F0E2C-1B94-4D8A-9F3C-2E5B7C8D1A64}']
-    function KeyParameter: IAsymmetricKeyParameter;
-  end;
-
-  TSigningKey = class(TInterfacedObject, ISigningKey, IProviderSigningKey)
+  // An imported signing key; the key parameter is parsed and validated once at import, reused for
+  // every sign, and kept off ISigningKey so no key handle appears on the public surface.
+  TSigningKey = class sealed(TInterfacedObject, ISigningKey)
   strict private
   var
     FKeyParameter: IAsymmetricKeyParameter;
@@ -518,7 +503,7 @@ type
     function CapableSchemes: TArray<TSignatureScheme>;
     function PublicKeyInfo: TBytes;
     function WithPreferredSchemes(const ASchemes: TArray<TSignatureScheme>): ISigningKey;
-    function KeyParameter: IAsymmetricKeyParameter;
+    property KeyParameter: IAsymmetricKeyParameter read FKeyParameter;
   end;
 
   // The shape of a DER-encoded private key, distinguished by its first inner elements.
@@ -1124,12 +1109,6 @@ begin
   Result := FScalar;
 end;
 
-
-function TKeyExchangePrivateKey.KeyParameter: IAsymmetricKeyParameter;
-begin
-  Result := FKeyParameter;
-end;
-
 { TX25519Agreement }
 
 constructor TX25519Agreement.Create(const ARandom: ISecureRandom);
@@ -1159,14 +1138,15 @@ end;
 function TX25519Agreement.Agree(const APrivateKey: IKeyExchangePrivateKey;
   const APeerPublicKey: TBytes): ISecretBuffer;
 var
-  LKey: IProviderKeyExchangeKey;
+  LKey: TKeyExchangePrivateKey;
   LPriv: IX25519PrivateKeyParameters;
   LSecret: TBytes;
 begin
   // X25519's ladder is constant-time regardless of scalar reuse, so the key's Usage has no
   // effect here.
-  if not Supports(APrivateKey, IProviderKeyExchangeKey, LKey) then
+  if not (APrivateKey is TKeyExchangePrivateKey) then
     raise EArgumentTlsLibException.CreateRes(@SForeignKeyExchangeKey);
+  LKey := APrivateKey as TKeyExchangePrivateKey;
   // the handle is provider-typed but not primitive-typed: an EC or KEM handle must not agree here
   if not Supports(LKey.KeyParameter, IX25519PrivateKeyParameters, LPriv) then
     raise EArgumentTlsLibException.CreateRes(@SForeignKeyExchangeKey);
@@ -1331,11 +1311,12 @@ end;
 function TNistEcAgreement.Agree(const APrivateKey: IKeyExchangePrivateKey;
   const APeerPublicKey: TBytes): ISecretBuffer;
 var
-  LKey: IProviderKeyExchangeKey;
+  LKey: TKeyExchangePrivateKey;
   LPrivParams: IECPrivateKeyParameters;
 begin
-  if not Supports(APrivateKey, IProviderKeyExchangeKey, LKey) then
+  if not (APrivateKey is TKeyExchangePrivateKey) then
     raise EArgumentTlsLibException.CreateRes(@SForeignKeyExchangeKey);
+  LKey := APrivateKey as TKeyExchangePrivateKey;
   // a same-width foreign scalar must not agree under this curve's domain
   if not Supports(LKey.KeyParameter, IECPrivateKeyParameters, LPrivParams) or
     not LPrivParams.Parameters.Equals(FDomain) then
@@ -1450,13 +1431,14 @@ end;
 procedure TKemAdapter.Decapsulate(const APrivateKey: IKeyExchangePrivateKey;
   const ACiphertext: TBytes; out ASharedSecret: ISecretBuffer);
 var
-  LKey: IProviderKeyExchangeKey;
+  LKey: TKeyExchangePrivateKey;
   LDec: IKemDecapsulator;
   LPriv: IMlKemPrivateKeyParameters;
   LSecret: TBytes;
 begin
-  if not Supports(APrivateKey, IProviderKeyExchangeKey, LKey) then
+  if not (APrivateKey is TKeyExchangePrivateKey) then
     raise EArgumentTlsLibException.CreateRes(@SForeignKeyExchangeKey);
+  LKey := APrivateKey as TKeyExchangePrivateKey;
   // the handle is provider-typed but not primitive-typed: an EC/X25519 handle must not decapsulate
   if not Supports(LKey.KeyParameter, IMlKemPrivateKeyParameters, LPriv) then
     raise EArgumentTlsLibException.CreateRes(@SForeignKeyExchangeKey);
@@ -1661,11 +1643,6 @@ begin
       end;
   // the narrowed handle shares the same parsed key and its already-derived public key
   Result := TSigningKey.Create(FKeyParameter, LNarrowed, FPublicKeyInfo);
-end;
-
-function TSigningKey.KeyParameter: IAsymmetricKeyParameter;
-begin
-  Result := FKeyParameter;
 end;
 
 { TCredentialImport }
@@ -2301,13 +2278,14 @@ end;
 function TSigningCrypto.CreateSignatureSigner(AScheme: TSignatureScheme;
   const AKey: ISigningKey): ISignatureSigner;
 var
-  LProviderKey: IProviderSigningKey;
+  LProviderKey: TSigningKey;
   LKey: IAsymmetricKeyParameter;
   LHash: THashAlgorithm;
   LSigner: ISigner;
 begin
-  if not Supports(AKey, IProviderSigningKey, LProviderKey) then
+  if not (AKey is TSigningKey) then
     raise EArgumentTlsLibException.CreateRes(@SForeignSigningKey);
+  LProviderKey := AKey as TSigningKey;
   // the key may only sign with a scheme it declared capable of (the import narrows this, and
   // WithPreferredSchemes narrows it further); refuse anything else rather than let the backend
   // produce a signature the key was never meant to make
@@ -2374,7 +2352,7 @@ end;
 
 function TSigningCrypto.OwnsKey(const AKey: ISigningKey): Boolean;
 begin
-  Result := Supports(AKey, IProviderSigningKey);
+  Result := AKey is TSigningKey;
 end;
 
 function TSigningCrypto.ImportPkcs12(const AData: TBytes;

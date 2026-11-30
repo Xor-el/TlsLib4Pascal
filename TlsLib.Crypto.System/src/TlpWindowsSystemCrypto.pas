@@ -544,22 +544,10 @@ type
     function VerifyAlgorithm(AKey: TCngVerifyKey): Pointer;
   end;
 
-  // The provider-internal face of a CNG key-exchange key: the minting primitive's family and the
-  // re-importable backend material (an ECCPRIVATE blob, an X25519 scalar, or an ML-KEM private
-  // blob), which each primitive re-imports per operation (no shared live handle, so agreements
-  // stay thread-safe without a lock). Kept off IKeyExchangePrivateKey so a key from another
-  // provider or another primitive handed to Agree/Decapsulate is rejected.
-  IWindowsCngKeyExchangeKey = interface(IInterface)
-    ['{7A3E9C1F-4D82-4B60-A5E7-2F8C6D0B93A4}']
-    function Family: TCngKeyFamily;
-    function Material: ISecretBuffer;
-  end;
-
   // One CNG key-exchange key class for all three CNG primitives: the minting family, the fixed
   // Usage, the raw scalar (for ExportRaw; nil for a KEM key), and the backend material
-  // re-imported per op.
-  TWindowsCngKeyExchangeKey = class(TInterfacedObject, IKeyExchangePrivateKey,
-    IWindowsCngKeyExchangeKey)
+  // re-imported per op (no shared live handle, so agreements stay thread-safe without a lock).
+  TWindowsCngKeyExchangeKey = class sealed(TInterfacedObject, IKeyExchangePrivateKey)
   strict private
   var
     FFamily: TCngKeyFamily;
@@ -569,10 +557,10 @@ type
   public
     constructor Create(AFamily: TCngKeyFamily; AUsage: TKeyAgreementUsage;
       const AScalar, AMaterial: ISecretBuffer);
-    function Family: TCngKeyFamily;
     function Usage: TKeyAgreementUsage;
     function ExportRaw: ISecretBuffer;
-    function Material: ISecretBuffer;
+    property Family: TCngKeyFamily read FFamily;
+    property Material: ISecretBuffer read FMaterial;
   end;
 
   // Shared state and blob export for the CNG asymmetric primitives (ECDH, X25519, ML-KEM):
@@ -939,14 +927,6 @@ type
     function Keeper: IInterface;
   end;
 
-  // Marks a signing key produced by this backend, so the Signing decorator can route a
-  // CreateSignatureSigner to the same backend that imported the key - a native and a
-  // portable ISigningKey handle are not interchangeable.
-  IWindowsSigningKey = interface(ISystemSigningKey)
-    ['{2C9E5A17-6B4D-4E88-9A0F-7D3C1B2E5F60}']
-    function SigningKeyOwner: INCryptKeyOwner;
-  end;
-
   // ncrypt.dll plus the Microsoft Software KSP, opened once. Imports PKCS#8 signing keys
   // ephemerally (no key name = not persisted) and signs a digest; borrows the CNG context
   // for the pre-hash. Construction raises only when ncrypt or the provider is unavailable,
@@ -1034,12 +1014,10 @@ type
     destructor Destroy; override;
   end;
 
-  // A native (NCrypt-backed) signing key: an opaque ISigningKey plus the private marker. Its
-  // PublicKeyInfo is exported from the signing handle. It shares the key-handle owner with any
-  // preference-narrowed copy. The neutral marker is listed itself: Supports finds only the
-  // interfaces a class names.
-  TWindowsSigningKey = class sealed(TInterfacedObject, ISigningKey, IWindowsSigningKey,
-    ISystemSigningKey)
+  // A native (NCrypt-backed) signing key: an opaque ISigningKey that is not interchangeable with a
+  // portable one, so signing is routed by this class. Its PublicKeyInfo is exported from the
+  // signing handle. It shares the key-handle owner with any preference-narrowed copy.
+  TWindowsSigningKey = class sealed(TInterfacedObject, ISigningKey, ISystemSigningKey)
   strict private
   var
     FOwner: INCryptKeyOwner;
@@ -1051,7 +1029,7 @@ type
     function CapableSchemes: TArray<TSignatureScheme>;
     function PublicKeyInfo: TBytes;
     function WithPreferredSchemes(const ASchemes: TArray<TSignatureScheme>): ISigningKey;
-    function SigningKeyOwner: INCryptKeyOwner;
+    property SigningKeyOwner: INCryptKeyOwner read FOwner;
   end;
 
   // Accumulates the to-be-signed bytes, then hashes (via CNG) and signs (via NCrypt).
@@ -1179,7 +1157,7 @@ type
   // DigestInfo, NULL parameters included, as in the portable verifier, and always so whatever that
   // verifier's own strictness is set to); EdDSA keys and anything the host cannot
   // serve delegate to the inner portable facet. The per-key backend is coherent: a key this facet
-  // imported carries the IWindowsSigningKey marker, so its signer is native; a foreign handle
+  // imported is a TWindowsSigningKey, so its signer is native; a foreign handle
   // routes back to the inner facet that made it.
   TWindowsSigningCrypto = class(TForwardingSigningCrypto)
   strict private
@@ -1271,11 +1249,6 @@ begin
   FMaterial := AMaterial;
 end;
 
-function TWindowsCngKeyExchangeKey.Family: TCngKeyFamily;
-begin
-  Result := FFamily;
-end;
-
 function TWindowsCngKeyExchangeKey.Usage: TKeyAgreementUsage;
 begin
   Result := FUsage;
@@ -1286,11 +1259,6 @@ begin
   if FScalar = nil then
     raise ENotSupportedTlsLibException.CreateRes(@SCngKeyExchangeKeyNotExportable);
   Result := FScalar;
-end;
-
-function TWindowsCngKeyExchangeKey.Material: ISecretBuffer;
-begin
-  Result := FMaterial;
 end;
 
 { TWindowsCngKeyPrimitiveBase }
@@ -1314,9 +1282,12 @@ end;
 function TWindowsCngKeyPrimitiveBase.OwnMaterial(
   const APrivateKey: IKeyExchangePrivateKey): ISecretBuffer;
 var
-  LKey: IWindowsCngKeyExchangeKey;
+  LKey: TWindowsCngKeyExchangeKey;
 begin
-  if not Supports(APrivateKey, IWindowsCngKeyExchangeKey, LKey) or (LKey.Family <> FFamily) then
+  if not (APrivateKey is TWindowsCngKeyExchangeKey) then
+    raise EArgumentTlsLibException.CreateRes(@SForeignCngKeyExchangeKey);
+  LKey := APrivateKey as TWindowsCngKeyExchangeKey;
+  if LKey.Family <> FFamily then
     raise EArgumentTlsLibException.CreateRes(@SForeignCngKeyExchangeKey);
   Result := LKey.Material;
 end;
@@ -3449,13 +3420,11 @@ end;
 
 function TWindowsBackendReport.SigningKeyBackend(
   const AKey: ISigningKey): TCryptoBackendEntry;
-var
-  LNative: IWindowsSigningKey;
 begin
   // the class, not the marker: any host key can list ISystemSigningKey; and the key must have been
   // imported by this composition's own key storage, not by another one
   if (AKey is TWindowsSigningKey) and (FNCrypt <> nil) and
-    Supports(AKey, IWindowsSigningKey, LNative) and (LNative.SigningKeyOwner.Keeper = FNCrypt) then
+    ((AKey as TWindowsSigningKey).SigningKeyOwner.Keeper = FNCrypt) then
     Result := Ent(TCryptoBackend.System, TCryptoBackendReason.NotFallback)
   else
     Result := NotNative;
@@ -3668,11 +3637,6 @@ begin
   SetLength(LNarrowed, LCount);
   // the narrowed copy shares the same key handle and its already-derived public key
   Result := TWindowsSigningKey.Create(FOwner, LNarrowed, FPublicKeyInfo);
-end;
-
-function TWindowsSigningKey.SigningKeyOwner: INCryptKeyOwner;
-begin
-  Result := FOwner;
 end;
 
 { TWindowsSignatureSigner }
@@ -4716,12 +4680,13 @@ end;
 function TWindowsSigningCrypto.CreateSignatureSigner(AScheme: TSignatureScheme;
   const AKey: ISigningKey): ISignatureSigner;
 var
-  LNative: IWindowsSigningKey;
+  LNative: TWindowsSigningKey;
 begin
   // route to the backend that produced the key handle: native signer for our own handle,
   // else the portable facet that minted it
-  if Supports(AKey, IWindowsSigningKey, LNative) then
+  if AKey is TWindowsSigningKey then
   begin
+    LNative := AKey as TWindowsSigningKey;
     // the key may only sign with a scheme it declared capable of, as the portable facet enforces
     if not (TArrayUtilities.Contains<TSignatureScheme>(AKey.CapableSchemes, AScheme)) then
       raise EArgumentTlsLibException.CreateRes(@SSchemeNotCapable);
@@ -4748,7 +4713,7 @@ end;
 
 function TWindowsSigningCrypto.OwnsKey(const AKey: ISigningKey): Boolean;
 begin
-  Result := Supports(AKey, IWindowsSigningKey) or inherited OwnsKey(AKey);
+  Result := (AKey is TWindowsSigningKey) or inherited OwnsKey(AKey);
 end;
 
 { TWindowsSystemCrypto }

@@ -148,6 +148,7 @@ type
     // ISigningCrypto.OwnsKey: the facet owns what it imported, not a handle it never minted
     procedure TestSigningOwnsTheKeysItImports;
     procedure TestSigningDoesNotOwnAForeignKey;
+    procedure TestSignerRejectsAForeignKey;
   end;
 
 implementation
@@ -1119,6 +1120,34 @@ begin
   CheckFalse(Crypto.Signing.OwnsKey(TFakeSigningKey.Create(
     Import('ec256_pkcs8_der').CapableSchemes, nil) as ISigningKey), 'a handle no provider minted');
   CheckFalse(Crypto.Signing.OwnsKey(nil), 'no key');
+end;
+
+procedure TTestCredentialImport.TestSignerRejectsAForeignKey;
+const
+  Scheme = TSignatureScheme.ECDSA_SECP256R1_SHA256;
+var
+  LForeign: ISigningKey;
+
+  procedure CheckRefused(const AKey: ISigningKey; const AName: string);
+  var
+    LRaised: Boolean;
+  begin
+    LRaised := False;
+    try
+      Crypto.Signing.CreateSignatureSigner(Scheme, AKey);
+    except
+      on E: EArgumentTlsLibException do
+        LRaised := E.ClassType = EArgumentTlsLibException;
+    end;
+    CheckTrue(LRaised, AName);
+  end;
+
+begin
+  LForeign := TFakeSigningKey.Create(TArray<TSignatureScheme>.Create(Scheme));
+  CheckTrue(TArrayUtilities.Contains<TSignatureScheme>(LForeign.CapableSchemes, Scheme),
+    'the fake key lists the scheme, so the scheme refusal is not what answers');
+  CheckRefused(LForeign, 'a key no provider minted');
+  CheckRefused(nil, 'no key');
 end;
 
 initialization
