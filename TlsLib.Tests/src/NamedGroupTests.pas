@@ -572,6 +572,14 @@ begin
       LRaised := E.ClassType = EArgumentTlsLibException;
   end;
   CheckTrue(LRaised, 'a key the hybrid did not produce must be rejected');
+  LRaised := False;
+  try
+    LHybrid.Decapsulate(nil, Zeros(32 + 1088), LSecret);
+  except
+    on E: EArgumentTlsLibException do
+      LRaised := E.ClassType = EArgumentTlsLibException;
+  end;
+  CheckTrue(LRaised, 'a nil key must be rejected');
 end;
 
 procedure TTestNamedGroups.TestHybridKeyIsNotExportable;

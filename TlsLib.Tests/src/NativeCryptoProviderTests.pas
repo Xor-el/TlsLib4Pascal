@@ -73,9 +73,7 @@ uses
   MockCryptoProvider,
   MockRandom,
   MockSystemCrypto,
-{$IF DEFINED(TLSLIB_MSWINDOWS)}
   MockNamedGroups,
-{$IFEND}
   TlsLibTestBase,
   TlsLibHandshakeTestBase;
 
@@ -1366,6 +1364,7 @@ var
   LPrivate: IKeyExchangePrivateKey;
   LPublic, LCiphertext: TBytes;
   LShared: ISecretBuffer;
+  LReport: ICryptoBackendReport;
   LI: Int32;
 
   procedure CheckAgreeRefused(const AKey: IKeyExchangePrivateKey; const AName: string);
@@ -1397,6 +1396,14 @@ var
   end;
 
 begin
+  // otherwise the portable guard would answer for the CNG one
+  CheckTrue(Supports(Crypto, ICryptoBackendReport, LReport), 'the overlay reports its backends');
+  for LI := Low(Algorithms) to High(Algorithms) do
+    if LReport.KeyAgreementBackend(Algorithms[LI]).Backend <> TCryptoBackend.System then
+    begin
+      SkipTest('the platform serves this key agreement from no native module');
+      Exit;
+    end;
   LForeign := TFixedSecretKey.Create;
   for LI := Low(Algorithms) to High(Algorithms) do
   begin
