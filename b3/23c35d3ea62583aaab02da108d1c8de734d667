@@ -1,0 +1,21 @@
+docs/cookbook.md
+  s_f2c9bd75607afc::t_fba2870b74bfe3 252-256
+docs/security-model.md
+  s_f2c9bd75607afc::t_6b4b55f50b87dc 170-182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b323c35d3ea62583aaab02da108d1c8de734d667",
+  "prompts": {},
+  "sessions": {
+    "s_f2c9bd75607afc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "93bd4649-2a9e-4694-931c-623400c4649b",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
