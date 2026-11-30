@@ -1343,6 +1343,7 @@ begin
     LPrivate := FKeyShareOffers[LSelected].PrivateKey;
     FKeyShareOffers := nil;
     FCurrentGroup.Decapsulate(LPrivate, LContext.SelectedKeyShare.KeyExchange, LShared);
+    LPrivate := nil;
 
     // the server accepted a PSK iff it echoed pre_shared_key with our identity index; that
     // index must be within the list we offered (RFC 9846 4.3.11), and the selected suite's

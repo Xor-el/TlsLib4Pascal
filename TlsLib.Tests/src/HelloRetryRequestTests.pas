@@ -56,7 +56,6 @@ uses
   TlpEchServer,
   TlpArrayUtilities,
   TlpTlsLibExceptions,
-  TlpGrease,
   TlpINamedGroup,
   TlpISession,
   MockCryptoProvider,

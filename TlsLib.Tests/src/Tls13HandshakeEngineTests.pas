@@ -40,7 +40,6 @@ uses
   TlpExtensionVector,
   TlpExtensionContext,
   TlpCoreExtensions,
-  TlpITlsExtension,
   TlpNegotiationPolicy,
   MockSessionStores,
   TlpHandshakeMessage,
