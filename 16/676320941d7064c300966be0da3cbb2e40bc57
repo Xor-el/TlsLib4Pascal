@@ -1,0 +1,64 @@
+TlsLib/src/Packages/Delphi/TlsLib4PascalPackage.dpk
+  s_671f8b9dad349d::t_aa9d35cd11b1fc 216
+TlsLib.Tests/FreePascal.Tests/TlsLib.lpr
+  s_671f8b9dad349d::t_c95ccc04020aaf 14
+  s_671f8b9dad349d::t_83878decbb3260 96
+TlsLib.Tests/FreePascal.Tests/TlsLibConsole.lpi
+  s_671f8b9dad349d::t_beb0fc29b2edca 40
+  s_671f8b9dad349d::t_d76a3f08c8b58d 517-524
+TlsLib.Tests/Delphi.Tests/TlsLib.Tests.dpr
+  s_671f8b9dad349d::t_40b963843cad8f 299-300
+  s_671f8b9dad349d::t_fbee0d76fd7e21 68
+TlsLib.Tests/src/SupportRtlSocketNumbers.pas
+  s_671f8b9dad349d::t_dfa5c92f10ba84 1-128
+TlsLib.Tests/src/PlatformTableTests.pas
+  s_671f8b9dad349d::t_b543daead3ab2e 1-188
+TlsLib/src/Common/TlpTargetPlatform.pas
+  s_671f8b9dad349d::t_86e721724f14a5 1-132
+TlsLib/src/Common/TlpPosixSystemTime.pas
+  s_671f8b9dad349d::t_901df2959cfccc 88
+  s_671f8b9dad349d::t_811cb158882d79 26-27,36
+  s_671f8b9dad349d::t_c79ed22769e568 100
+  s_671f8b9dad349d::t_5642bc9a5c143d 94
+  s_671f8b9dad349d::t_e244759f630427 61,64,66-67
+TlsLib/src/Packages/FPC/TlsLib4PascalPackage.pas
+  s_671f8b9dad349d::t_c3b369780eb789 67-68
+TlsLib.Tests/Delphi.Tests/TlsLib.Tests.Mobile.dpr
+  s_671f8b9dad349d::t_75c98fc7abdd26 47
+  s_671f8b9dad349d::t_64cb2018ea13e6 278-279
+TlsLib/src/Packages/FPC/TlsLib4PascalPackage.lpk
+  s_671f8b9dad349d::t_9d281b81c896de 31
+  s_671f8b9dad349d::t_a6b9f8a7666798 764-767
+TlsLib.Tests/FreePascal.Tests/TlsLibConsole.lpr
+  s_671f8b9dad349d::t_c4383f11ceca1c 96
+  s_671f8b9dad349d::t_65080e4c5de07f 14
+TlsLib.Tests/FreePascal.Tests/TlsLib.Tests.lpi
+  s_671f8b9dad349d::t_30911119281cda 523-530
+  s_671f8b9dad349d::t_4a3073f577f84b 46
+TlsLib/src/Include/TlsLib.inc
+  s_671f8b9dad349d::t_33f5e70a649a9a 116
+TlsLib.Tests/FreePascal.Tests/TlsLib.Tests.Android.lpr
+  s_671f8b9dad349d::t_2fae182191d22e 15
+  s_671f8b9dad349d::t_e8864c6f92c970 97
+TlsLib.Tests/src/SystemTimeUtilitiesTests.pas
+  s_671f8b9dad349d::t_bb4d8f5c674eb6 31
+  s_671f8b9dad349d::t_54b177c0d21e79 57-58,60-65
+TlsLib.Tests/Delphi.Tests/TlsLib.Tests.Mobile.dproj
+  s_671f8b9dad349d::t_cd165cf8aff26e 389,622-623
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "16676320941d7064c300966be0da3cbb2e40bc57",
+  "prompts": {},
+  "sessions": {
+    "s_671f8b9dad349d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fcc04a41-f7ad-455d-b9fc-e10bfbd28142",
+        "model": "unknown"
+      },
+      "human_author": "Ugochukwu Mmaduekwe <ugo4brain@gmail.com>"
+    }
+  }
+}
