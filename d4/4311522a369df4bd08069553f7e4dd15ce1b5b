@@ -1,0 +1,74 @@
+TlsLib.Net/src/TlpWindowsNetOs.pas
+  s_671f8b9dad349d::t_789fcf3a505f85 302,305,309
+  s_671f8b9dad349d::t_6c6b22c715bd26 315,318
+  s_671f8b9dad349d::t_dcb3b7bdb0e72a 286,289-290
+  s_671f8b9dad349d::t_00cc5c4ff4004b 261,263-264
+  s_671f8b9dad349d::t_f17b187950ea89 24-26
+TlsLib.Net/Packages/Delphi/TlsLib.Net.dpk
+  s_671f8b9dad349d::t_80557a5e758d2d 39
+TlsLib.Tests/src/PlatformTableTests.pas
+  s_671f8b9dad349d::t_f889d83b5d1580 40-43,49-53
+  s_671f8b9dad349d::t_c703012df4399c 355,358-359,361,363-364
+  s_671f8b9dad349d::t_df1a98ce51a4ec 27
+  s_671f8b9dad349d::t_ff519a40e9b4a1 127-152,399
+  s_671f8b9dad349d::t_b980d84d22e3d7 394-395
+  s_671f8b9dad349d::t_ddf73ecf6e6f90 279
+  s_671f8b9dad349d::t_53207a08f42fad 155,243-278,280-354,356-357,360,362,365-381,389-393,397
+  s_671f8b9dad349d::t_6e8addeec6ab4c 75-104
+  s_671f8b9dad349d::t_ffffb21ba2f1b8 54,105,153-154,156-158,396,398
+TlsLib.Tests/src/NetSocketTests.pas
+  s_671f8b9dad349d::t_c91b5782264ad2 853
+  s_671f8b9dad349d::t_407ab369fc404e 123-125
+  s_671f8b9dad349d::t_80ab01dc55f7b2 143
+  s_671f8b9dad349d::t_8633fc7fafaeca 843
+  s_671f8b9dad349d::t_1f4974bfb22e48 50-51
+  s_671f8b9dad349d::t_fc350da48561f3 999,1004-1005,1008-1026,1032
+TlsLib.Net/Packages/FPC/TlsLib.Net.lpk
+  s_671f8b9dad349d::t_36cd0ee6841735 53-56
+  s_671f8b9dad349d::t_a0e35dba0a2c5e 24
+TlsLib.Net/Packages/FPC/TlsLib.Net.pas
+  s_671f8b9dad349d::t_c23162a1944efe 12
+TlsLib.Tests/src/SupportRtlSocketNumbers.pas
+  s_671f8b9dad349d::t_78ccf6231e89c5 23-27,34,36-43,47-48,52-54,58-60,65-73,82-85,90,92-93,110-127,169-174,178,185-263
+TlsLib.Net/src/TlpSocketPlatform.pas
+  s_671f8b9dad349d::t_ce8940087134c0 1-86,89-196
+  s_671f8b9dad349d::t_97791de9d780c7 87-88
+TlsLib.Net/src/TlpPosixNetOs.pas
+  s_671f8b9dad349d::t_6a2f0991fe39c6 220-221,224,226
+  s_671f8b9dad349d::t_731d2d3904e907 521-523,525
+  s_671f8b9dad349d::t_433957ff1e54bf 258
+  s_671f8b9dad349d::t_16801657e966bf 412
+  s_671f8b9dad349d::t_94ae616d568055 352
+  s_671f8b9dad349d::t_a5bb61a7b0a566 173
+  s_671f8b9dad349d::t_b79f7cb88074ba 486
+  s_671f8b9dad349d::t_45674f91f513d0 496,498,500
+  s_671f8b9dad349d::t_a681fe42c63b65 418,424,426
+  s_671f8b9dad349d::t_00f9ebb1efdac7 377,381
+  s_671f8b9dad349d::t_2ae8c94879ac56 399,403
+  s_671f8b9dad349d::t_ad5686a680fc0e 537-546,550,553
+  s_671f8b9dad349d::t_6d28c184bb8a99 35-37
+  s_671f8b9dad349d::t_b27e9456ef9021 509-510
+  s_671f8b9dad349d::t_80032b77159103 164
+  s_671f8b9dad349d::t_bf167a8f77c082 339,342
+  s_671f8b9dad349d::t_5b2af9922fea39 53-55,61-62
+  s_671f8b9dad349d::t_db695e44a3ad8f 80,83
+  s_671f8b9dad349d::t_0151c85b578d36 272
+  s_671f8b9dad349d::t_51c4d99e86b33e 442
+  s_671f8b9dad349d::t_9f68c20228a03c 465-474
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d44311522a369df4bd08069553f7e4dd15ce1b5b",
+  "prompts": {},
+  "sessions": {
+    "s_671f8b9dad349d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fcc04a41-f7ad-455d-b9fc-e10bfbd28142",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Ugochukwu Mmaduekwe <ugo4brain@gmail.com>"
+    }
+  }
+}
