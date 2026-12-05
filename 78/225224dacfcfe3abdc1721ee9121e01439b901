@@ -1,0 +1,69 @@
+.github/workflows/ci/socket-abi-check.sh
+  s_671f8b9dad349d::t_b4238850653e58 73
+  s_671f8b9dad349d::t_9e61d0d217cc5f 46-47,51-55
+  s_671f8b9dad349d::t_f2cd773b574251 1-45,48-50,56-72,74-95
+TlsLib.Tests/src/PlatformTableTests.pas
+  s_671f8b9dad349d::t_1e1437dcf5d653 29
+  s_671f8b9dad349d::t_b980d84d22e3d7 416-445,447-499,507,510-511,514,516,518,521,523,526,528,531,534,537-614,619,622
+  s_671f8b9dad349d::t_35410141f58161 58-64,67-76
+  s_671f8b9dad349d::t_7493f6748194c4 500-506
+  s_671f8b9dad349d::t_c4e39d4071f38c 446
+  s_671f8b9dad349d::t_d2b7c93a7c9691 508-509,512-513,515,517,519-520,522,524-525,527,529-530,532-533,535-536
+  s_671f8b9dad349d::t_49e19e54275608 65-66
+  s_671f8b9dad349d::t_8647d5cc7c775a 299
+TlsLib.Tests/src/SupportRtlSocketNumbers.pas
+  s_671f8b9dad349d::t_e7c31aecdd567b 98-103
+  s_671f8b9dad349d::t_842adcd0dcb1bd 242,247
+TlsLib.Tests/Delphi.Tests/TlsLib.Tests.Mobile.dpr
+  s_671f8b9dad349d::t_473dd7b4cdd581 279
+.github/workflows/ci/vm-freebsd-run.sh
+  s_671f8b9dad349d::t_7f2c3a2de59119 26-28
+TlsLib.Tests/FreePascal.Tests/TlsLib.lpr
+  s_671f8b9dad349d::t_b59339989d76a8 15
+TlsLib.Tests/Delphi.Tests/TlsLib.Tests.dpr
+  s_671f8b9dad349d::t_6fbf7df442032f 300
+TlsLib.Tests/src/SupportSocketAbiC.pas
+  s_671f8b9dad349d::t_e17b1d2ce14275 1-49,51-233,235-256,258-260
+  s_671f8b9dad349d::t_5ef1e08f85a4f7 257
+  s_671f8b9dad349d::t_5066441c1679bd 50
+  s_671f8b9dad349d::t_3b8cd3ca5cd72c 234
+TlsLib.Tests/FreePascal.Tests/TlsLib.Tests.lpi
+  s_671f8b9dad349d::t_3616ab0a1c15a2 531-534
+  s_671f8b9dad349d::t_0c30408fff5471 46
+TlsLib.Tests/FreePascal.Tests/TlsLib.Tests.Android.lpr
+  s_671f8b9dad349d::t_6d341673d6b739 16
+TlsLib.Tests/FreePascal.Tests/TlsLibConsole.lpi
+  s_671f8b9dad349d::t_588f7c972081b7 525-528
+  s_671f8b9dad349d::t_d9534af8f6dbd2 40
+TlsLib.Tests/FreePascal.Tests/TlsLibConsole.lpr
+  s_671f8b9dad349d::t_37e6cc8e5b8774 15
+.github/workflows/make.yml
+  s_671f8b9dad349d::t_1e0203c01ecc9b 585-589
+  s_671f8b9dad349d::t_945e1327090f08 524-534
+  s_671f8b9dad349d::t_7f75fc2f8ffea1 183-194
+  s_671f8b9dad349d::t_ce3e8fc8621e9c 244-248
+  s_671f8b9dad349d::t_9d0b0b77bb1488 395-399
+  s_671f8b9dad349d::t_214c0859730467 249,400,535,590
+TlsLib.Tests/FreePascal.Tests/TlsLibSocketAbiDump.lpr
+  s_671f8b9dad349d::t_8057a3017e4085 1-45
+.github/workflows/ci/vm-run-shared.sh
+  s_671f8b9dad349d::t_cda5c143abd54b 17-19
+TlsLib.Tests/Delphi.Tests/TlsLib.Tests.Mobile.dproj
+  s_671f8b9dad349d::t_89706b6b5fc378 623
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "78225224dacfcfe3abdc1721ee9121e01439b901",
+  "prompts": {},
+  "sessions": {
+    "s_671f8b9dad349d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fcc04a41-f7ad-455d-b9fc-e10bfbd28142",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Ugochukwu Mmaduekwe <ugo4brain@gmail.com>"
+    }
+  }
+}
