@@ -1,0 +1,27 @@
+TlsLib.Compliance/Packages/Delphi/TlsLib.Compliance.dpk
+  s_671f8b9dad349d::t_50d7762cb14b0d 15
+TlsLib.Crypto.System/Packages/Delphi/TlsLib.Crypto.System.dpk
+  s_671f8b9dad349d::t_bb3188ff156bbf 15
+TlsLib.Net/Packages/Delphi/TlsLib.Net.dpk
+  s_671f8b9dad349d::t_966fbd5fdad5c3 15
+TlsLib.Trust.Bundle/Packages/Delphi/TlsLib.Trust.Bundle.dpk
+  s_671f8b9dad349d::t_1a063e0b7777df 15
+TlsLib.Trust.System/Packages/Delphi/TlsLib.Trust.System.dpk
+  s_671f8b9dad349d::t_62f1dee4443aed 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7d7dc8a5199447bbdc41de68c89a43508948a2cf",
+  "prompts": {},
+  "sessions": {
+    "s_671f8b9dad349d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fcc04a41-f7ad-455d-b9fc-e10bfbd28142",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Ugochukwu Mmaduekwe <ugo4brain@gmail.com>"
+    }
+  }
+}
