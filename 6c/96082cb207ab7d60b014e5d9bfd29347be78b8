@@ -1,0 +1,19 @@
+TlsLib.Tests/src/DynamicLibraryTests.pas
+  s_671f8b9dad349d::t_59d02009595bd6 33-35,44-45,47-51,55-56,124-138,140-141,165,169-175,181
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6c96082cb207ab7d60b014e5d9bfd29347be78b8",
+  "prompts": {},
+  "sessions": {
+    "s_671f8b9dad349d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fcc04a41-f7ad-455d-b9fc-e10bfbd28142",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Ugochukwu Mmaduekwe <ugo4brain@gmail.com>"
+    }
+  }
+}
