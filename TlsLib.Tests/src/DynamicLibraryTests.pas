@@ -30,6 +30,9 @@ uses
   TlsLibTestBase;
 
 type
+  /// <summary>The TDynamicLibrary behaviour every platform shares: opening, resolving and closing,
+  /// with a missing library, a missing symbol and a 0 handle. Registered on every platform but
+  /// Windows, where TTestWindowsDynamicLibrary runs these tests.</summary>
   TTestDynamicLibrary = class(TTlsLibTestCase)
   published
     procedure TestKnownLibraryOpensAndItsSymbolResolves;
@@ -38,10 +41,18 @@ type
     procedure TestResolveOnAZeroHandleIsNil;
     procedure TestCloseOfAZeroHandleDoesNotRaise;
     procedure TestRepeatedOpenAndCloseIsSafe;
-{$IFDEF TLSLIB_MSWINDOWS}
-    procedure TestLibraryBesideTheExecutableIsNotLoaded;
-{$ENDIF}
   end;
+
+{$IFDEF TLSLIB_MSWINDOWS}
+
+  /// <summary>The shared tests plus the Windows search-path rule: only system libraries load.
+  /// Registered only on TLSLIB_MSWINDOWS.</summary>
+  TTestWindowsDynamicLibrary = class(TTestDynamicLibrary)
+  published
+    procedure TestLibraryBesideTheExecutableIsNotLoaded;
+  end;
+
+{$ENDIF TLSLIB_MSWINDOWS}
 
 implementation
 
@@ -110,8 +121,24 @@ begin
   end;
 end;
 
+procedure TTestDynamicLibrary.TestRepeatedOpenAndCloseIsSafe;
+var
+  LI: Int32;
+  LHandle: NativeUInt;
+begin
+  for LI := 1 to 3 do
+  begin
+    LHandle := TDynamicLibrary.Open(KnownLibrary);
+    CheckTrue(LHandle <> 0, 'open succeeds on pass ' + IntToStr(LI));
+    CheckTrue(TDynamicLibrary.Resolve(LHandle, KnownSymbol) <> nil,
+      'the symbol resolves on pass ' + IntToStr(LI));
+    TDynamicLibrary.Close(LHandle);
+  end;
+end;
+
 {$IFDEF TLSLIB_MSWINDOWS}
-procedure TTestDynamicLibrary.TestLibraryBesideTheExecutableIsNotLoaded;
+
+procedure TTestWindowsDynamicLibrary.TestLibraryBesideTheExecutableIsNotLoaded;
 var
   LPlanted: string;
   LDir: string;
@@ -135,29 +162,22 @@ begin
     DeleteFile(PChar(LPlanted));
   end;
 end;
-{$ENDIF}
-
-procedure TTestDynamicLibrary.TestRepeatedOpenAndCloseIsSafe;
-var
-  LI: Int32;
-  LHandle: NativeUInt;
-begin
-  for LI := 1 to 3 do
-  begin
-    LHandle := TDynamicLibrary.Open(KnownLibrary);
-    CheckTrue(LHandle <> 0, 'open succeeds on pass ' + IntToStr(LI));
-    CheckTrue(TDynamicLibrary.Resolve(LHandle, KnownSymbol) <> nil,
-      'the symbol resolves on pass ' + IntToStr(LI));
-    TDynamicLibrary.Close(LHandle);
-  end;
-end;
+{$ENDIF TLSLIB_MSWINDOWS}
 
 initialization
 
+{$IFDEF TLSLIB_MSWINDOWS}
+{$IFDEF FPC}
+  RegisterTest(TTestWindowsDynamicLibrary);
+{$ELSE}
+  RegisterTest(TTestWindowsDynamicLibrary.Suite);
+{$ENDIF FPC}
+{$ELSE}
 {$IFDEF FPC}
   RegisterTest(TTestDynamicLibrary);
 {$ELSE}
   RegisterTest(TTestDynamicLibrary.Suite);
 {$ENDIF FPC}
+{$ENDIF TLSLIB_MSWINDOWS}
 
 end.
