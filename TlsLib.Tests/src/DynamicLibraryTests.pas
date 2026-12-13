@@ -30,7 +30,14 @@ uses
   TlsLibTestBase;
 
 type
-  TTestDynamicLibrary = class(TTlsLibTestCase)
+  /// <summary>What TDynamicLibrary does on every system. A per-system suite supplies the library and
+  /// symbol names. Never registered on its own.</summary>
+  TDynamicLibraryTestBase = class abstract(TTlsLibTestCase)
+  strict protected
+    // ---- per-system hooks ----
+    function KnownLibrary: string; virtual; abstract;
+    function KnownSymbol: string; virtual; abstract;
+    function MissingLibrary: string; virtual; abstract;
   published
     procedure TestKnownLibraryOpensAndItsSymbolResolves;
     procedure TestMissingSymbolResolvesToNil;
@@ -38,27 +45,40 @@ type
     procedure TestResolveOnAZeroHandleIsNil;
     procedure TestCloseOfAZeroHandleDoesNotRaise;
     procedure TestRepeatedOpenAndCloseIsSafe;
-{$IFDEF TLSLIB_MSWINDOWS}
-    procedure TestLibraryBesideTheExecutableIsNotLoaded;
-{$ENDIF}
   end;
+
+{$IFDEF TLSLIB_MSWINDOWS}
+
+  /// <summary>Windows instantiation. Registered only on TLSLIB_MSWINDOWS.</summary>
+  TTestWindowsDynamicLibrary = class(TDynamicLibraryTestBase)
+  strict protected
+    function KnownLibrary: string; override;
+    function KnownSymbol: string; override;
+    function MissingLibrary: string; override;
+  published
+    procedure TestLibraryBesideTheExecutableIsNotLoaded;
+  end;
+
+{$ELSE}
+
+  /// <summary>POSIX instantiation. Registered only where TLSLIB_MSWINDOWS is not defined.</summary>
+  TTestPosixDynamicLibrary = class(TDynamicLibraryTestBase)
+  strict protected
+    function KnownLibrary: string; override;
+    function KnownSymbol: string; override;
+    function MissingLibrary: string; override;
+  end;
+
+{$ENDIF TLSLIB_MSWINDOWS}
 
 implementation
 
 const
-{$IFDEF TLSLIB_MSWINDOWS}
-  KnownLibrary = 'kernel32.dll';
-  KnownSymbol = 'GetCurrentProcessId';
-  MissingLibrary = 'tlslib-no-such-library.dll';
-{$ELSE}
-  // an empty name is the global namespace, where libc is already linked
-  KnownLibrary = '';
-  KnownSymbol = 'getpid';
-  MissingLibrary = 'libtlslib-no-such-library.so.0';
-{$ENDIF}
   MissingSymbol = 'TlsLibNoSuchSymbol';
 
-procedure TTestDynamicLibrary.TestKnownLibraryOpensAndItsSymbolResolves;
+{ TDynamicLibraryTestBase }
+
+procedure TDynamicLibraryTestBase.TestKnownLibraryOpensAndItsSymbolResolves;
 var
   LHandle: NativeUInt;
 begin
@@ -71,7 +91,7 @@ begin
   end;
 end;
 
-procedure TTestDynamicLibrary.TestMissingSymbolResolvesToNil;
+procedure TDynamicLibraryTestBase.TestMissingSymbolResolvesToNil;
 var
   LHandle: NativeUInt;
 begin
@@ -85,19 +105,19 @@ begin
   end;
 end;
 
-procedure TTestDynamicLibrary.TestMissingLibraryOpensToZero;
+procedure TDynamicLibraryTestBase.TestMissingLibraryOpensToZero;
 begin
   CheckEquals(0, Int64(TDynamicLibrary.Open(MissingLibrary)),
     'a library that does not exist opens to 0');
 end;
 
-procedure TTestDynamicLibrary.TestResolveOnAZeroHandleIsNil;
+procedure TDynamicLibraryTestBase.TestResolveOnAZeroHandleIsNil;
 begin
   CheckTrue(TDynamicLibrary.Resolve(0, KnownSymbol) = nil,
     'a 0 handle resolves nothing, even a symbol the loader knows');
 end;
 
-procedure TTestDynamicLibrary.TestCloseOfAZeroHandleDoesNotRaise;
+procedure TDynamicLibraryTestBase.TestCloseOfAZeroHandleDoesNotRaise;
 var
   LHandle: NativeUInt;
 begin
@@ -110,8 +130,41 @@ begin
   end;
 end;
 
+procedure TDynamicLibraryTestBase.TestRepeatedOpenAndCloseIsSafe;
+var
+  LI: Int32;
+  LHandle: NativeUInt;
+begin
+  for LI := 1 to 3 do
+  begin
+    LHandle := TDynamicLibrary.Open(KnownLibrary);
+    CheckTrue(LHandle <> 0, 'open succeeds on pass ' + IntToStr(LI));
+    CheckTrue(TDynamicLibrary.Resolve(LHandle, KnownSymbol) <> nil,
+      'the symbol resolves on pass ' + IntToStr(LI));
+    TDynamicLibrary.Close(LHandle);
+  end;
+end;
+
 {$IFDEF TLSLIB_MSWINDOWS}
-procedure TTestDynamicLibrary.TestLibraryBesideTheExecutableIsNotLoaded;
+
+{ TTestWindowsDynamicLibrary }
+
+function TTestWindowsDynamicLibrary.KnownLibrary: string;
+begin
+  Result := 'kernel32.dll';
+end;
+
+function TTestWindowsDynamicLibrary.KnownSymbol: string;
+begin
+  Result := 'GetCurrentProcessId';
+end;
+
+function TTestWindowsDynamicLibrary.MissingLibrary: string;
+begin
+  Result := 'tlslib-no-such-library.dll';
+end;
+
+procedure TTestWindowsDynamicLibrary.TestLibraryBesideTheExecutableIsNotLoaded;
 var
   LPlanted: string;
   LDir: string;
@@ -135,29 +188,43 @@ begin
     DeleteFile(PChar(LPlanted));
   end;
 end;
-{$ENDIF}
 
-procedure TTestDynamicLibrary.TestRepeatedOpenAndCloseIsSafe;
-var
-  LI: Int32;
-  LHandle: NativeUInt;
+{$ELSE}
+
+{ TTestPosixDynamicLibrary }
+
+function TTestPosixDynamicLibrary.KnownLibrary: string;
 begin
-  for LI := 1 to 3 do
-  begin
-    LHandle := TDynamicLibrary.Open(KnownLibrary);
-    CheckTrue(LHandle <> 0, 'open succeeds on pass ' + IntToStr(LI));
-    CheckTrue(TDynamicLibrary.Resolve(LHandle, KnownSymbol) <> nil,
-      'the symbol resolves on pass ' + IntToStr(LI));
-    TDynamicLibrary.Close(LHandle);
-  end;
+  // an empty name is the global namespace, where libc is already linked
+  Result := '';
 end;
+
+function TTestPosixDynamicLibrary.KnownSymbol: string;
+begin
+  Result := 'getpid';
+end;
+
+function TTestPosixDynamicLibrary.MissingLibrary: string;
+begin
+  Result := 'libtlslib-no-such-library.so.0';
+end;
+
+{$ENDIF TLSLIB_MSWINDOWS}
 
 initialization
 
+{$IFDEF TLSLIB_MSWINDOWS}
 {$IFDEF FPC}
-  RegisterTest(TTestDynamicLibrary);
+  RegisterTest(TTestWindowsDynamicLibrary);
 {$ELSE}
-  RegisterTest(TTestDynamicLibrary.Suite);
+  RegisterTest(TTestWindowsDynamicLibrary.Suite);
 {$ENDIF FPC}
+{$ELSE}
+{$IFDEF FPC}
+  RegisterTest(TTestPosixDynamicLibrary);
+{$ELSE}
+  RegisterTest(TTestPosixDynamicLibrary.Suite);
+{$ENDIF FPC}
+{$ENDIF TLSLIB_MSWINDOWS}
 
 end.
