@@ -91,8 +91,14 @@ type
     TNetSockLen = socklen_t;
     TNetAddrInfo = addrinfo;
     PNetAddrInfo = Paddrinfo;
+    // nfds_t: an unsigned long in glibc, an unsigned int on Darwin and Android
+{$IFDEF TLSLIB_LINUX}
+    TPollCount = NativeUInt;
+{$ELSE}
+    TPollCount = UInt32;
+{$ENDIF}
     // poll(2), taken from the C library at run time
-    TPollFunc = function(AFds: Pointer; ACount: NativeUInt; ATimeoutMs: Integer): Integer; cdecl;
+    TPollFunc = function(AFds: Pointer; ACount: TPollCount; ATimeoutMs: Integer): Integer; cdecl;
     TPollFd = record
       fd: Integer;
       events: SmallInt;
