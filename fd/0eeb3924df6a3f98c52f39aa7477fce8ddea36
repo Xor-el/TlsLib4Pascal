@@ -1,0 +1,21 @@
+TlsLib.Benchmark/Lazarus/AeadHotPathBench.lpr
+  s_f2c9bd75607afc::t_57e4bd4e8106ef 113-114,117-118
+TlsLib.Benchmark/src/Core/BenchmarkCommon.pas
+  s_f2c9bd75607afc::t_9a22a53a9797a1 207-208,211-212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fd0eeb3924df6a3f98c52f39aa7477fce8ddea36",
+  "prompts": {},
+  "sessions": {
+    "s_f2c9bd75607afc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "93bd4649-2a9e-4694-931c-623400c4649b",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Ugochukwu Mmaduekwe <ugo4brain@gmail.com>"
+    }
+  }
+}
