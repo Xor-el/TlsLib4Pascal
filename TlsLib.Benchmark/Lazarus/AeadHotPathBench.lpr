@@ -110,8 +110,12 @@ var
 begin
 {$IF DEFINED(MSWINDOWS)}
   LOS := 'Windows';
+{$ELSEIF DEFINED(ANDROID)}
+  LOS := 'Android';
 {$ELSEIF DEFINED(LINUX)}
   LOS := 'Linux';
+{$ELSEIF DEFINED(IOS) OR DEFINED(IPHONESIM)}
+  LOS := 'iOS';
 {$ELSEIF DEFINED(DARWIN)}
   LOS := 'macOS';
 {$ELSE}
